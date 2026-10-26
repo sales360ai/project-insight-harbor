@@ -310,3 +310,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); width:18
 }
 @media(max-width:767px){.command-topbar>div:first-of-type{max-width:none;min-width:0;}.command-topbar button{flex-shrink:0;}.command-topbar>div:last-of-type{gap:2px;}.command-sidebar.open{transform:translateX(0)!important;}}
 @media(max-width:767px){.command-dialog{--tw-translate-x:0!important;--tw-translate-y:0!important;--tw-enter-translate-x:0!important;--tw-enter-translate-y:0!important;animation:none!important;transform:translate(0,0)!important;}.command-dialog h2{padding-right:44px;}}
+.recharts-bar-rectangles:hover .recharts-bar-rectangle { opacity:.35; transition:opacity 120ms var(--ease); }
+.recharts-bar-rectangles .recharts-bar-rectangle:hover { opacity:1; }
+.recharts-tooltip-wrapper .recharts-default-tooltip { box-shadow:0 12px 32px -12px rgba(0,0,0,.4); }
+.recharts-text { font-family:var(--font-sans); font-variant-numeric:tabular-nums; }
