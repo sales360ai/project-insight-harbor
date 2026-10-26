@@ -79,17 +79,17 @@ export function ReportsView({
         const { jsPDF } = await import("jspdf");
         const doc = new jsPDF();
         doc.setFontSize(16);
-        doc.text(`Korapala · ${dictionary ? "Metric Dictionary" : category}`, 14, 20);
+        doc.text(`Korapala, ${dictionary ? "Metric Dictionary" : category}`, 14, 20);
         doc.setFontSize(9);
         doc.text(
-          `${test ? "Synthetic Test data" : "Permission-scoped report"} · ${filters.from || "All dates"} to ${filters.to || "Latest"}`,
+          `${test ? "Synthetic Test data" : "Permission-scoped report"}, ${filters.from || "All dates"} to ${filters.to || "Latest"}`,
           14,
           28,
         );
         let y = 40;
         for (const m of shown) {
           const lines = doc.splitTextToSize(
-            `${m.name}: ${m.value}\nCalculation: ${m.calculation}\nSource: ${m.source} · Owner: ${m.owner}\nLimitations: ${m.limitations}`,
+            `${m.name}: ${m.value}\nCalculation: ${m.calculation}\nSource: ${m.source}, Owner: ${m.owner}\nLimitations: ${m.limitations}`,
             180,
           );
           if (y + lines.length * 5 > 280) {
@@ -112,7 +112,7 @@ export function ReportsView({
     <>
       <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:justify-between">
         <div className="min-w-0 text-xs text-muted-foreground">
-          {rows.length} permitted records · Last refresh{" "}
+          {rows.length} permitted records, Last refresh{" "}
           {refreshed ? new Date(refreshed).toLocaleString("en-IN") : "Not available"}
         </div>
         <div className="flex shrink-0 gap-2">
@@ -139,7 +139,7 @@ export function ReportsView({
         </div>
       </div>
       <div className="report-filters mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
-        <label className="text-[10px]">
+        <label className="text-xs">
           From
           <input
             aria-label="Report from date"
@@ -149,7 +149,7 @@ export function ReportsView({
             onChange={(e) => setFilters({ ...filters, from: e.target.value })}
           />
         </label>
-        <label className="text-[10px]">
+        <label className="text-xs">
           To
           <input
             aria-label="Report to date"
@@ -160,7 +160,7 @@ export function ReportsView({
           />
         </label>
         {(["source", "product", "person", "stage", "segment"] as const).map((k) => (
-          <label key={k} className="text-[10px] capitalize">
+          <label key={k} className="text-xs capitalize">
             {k}
             <select
               aria-label={`Report ${k}`}
@@ -199,7 +199,7 @@ export function ReportsView({
                 >
                   {typeof m.value === "number" ? m.value.toLocaleString("en-IN") : m.value}
                 </p>
-                <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
+                <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                   {m.calculation}
                 </p>
               </article>
@@ -222,13 +222,13 @@ export function ReportsView({
                 <div>
                   <dt className="text-muted-foreground">Meaning / calculation</dt>
                   <dd>
-                    {m.meaning} · {m.calculation}
+                    {m.meaning}, {m.calculation}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Source / responsible owner</dt>
                   <dd>
-                    {m.source} · {m.owner}
+                    {m.source}, {m.owner}
                   </dd>
                 </div>
                 <div>
@@ -262,7 +262,7 @@ export function ReportsView({
                 <div className="min-w-0">
                   <span className="text-primary">{r.reference}</span>
                   <p className="mt-1 truncate">
-                    {r.title} · {r.owner_name}
+                    {r.title}, {r.owner_name}
                   </p>
                 </div>
                 <span>

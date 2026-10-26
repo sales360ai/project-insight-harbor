@@ -122,7 +122,7 @@ export function ImportView({
       {step === 0 ? (
         <label className="flex min-h-48 cursor-pointer flex-col items-center justify-center border-2 border-dashed text-sm">
           <Upload className="mb-4 text-primary" />
-          Excel / CSV · up to 500 rows
+          Excel / CSV, up to 500 rows
           <input
             className="mt-4 max-w-full text-xs"
             type="file"
@@ -140,8 +140,8 @@ export function ImportView({
             <div>
               <p className="font-semibold">{file}</p>
               <p className="mt-2 text-xs text-muted-foreground">
-                {raw.length} total · {checks.filter((c) => !c.issues.length && !c.duplicate).length}{" "}
-                valid · {checks.filter((c) => c.issues.length).length} invalid ·{" "}
+                {raw.length} total, {checks.filter((c) => !c.issues.length && !c.duplicate).length}{" "}
+                valid, {checks.filter((c) => c.issues.length).length} invalid ·{" "}
                 {checks.filter((c) => c.duplicate).length} potential duplicates
               </p>
             </div>
@@ -177,11 +177,11 @@ export function ImportView({
                         Row {c.index + 1}: {c.row.name || "Missing name"}
                       </p>
                       <p className="mt-1 break-words text-muted-foreground">
-                        {c.row.email} · {c.row.phone} · {c.row.company}
+                        {c.row.email}, {c.row.phone}, {c.row.company}
                       </p>
                       <p className="mt-2">
-                        Consent: Unknown · {c.issues.join(", ") || "Contact fields valid"}
-                        {c.duplicate && " · Potential duplicate — human review required"}
+                        Consent: Unknown, {c.issues.join(", ") || "Contact fields valid"}
+                        {c.duplicate && ", Potential duplicate — human review required"}
                       </p>
                     </div>
                     {step >= 4 && (
@@ -258,7 +258,7 @@ export function ImportView({
             </>
           ) : (
             <p className="border-y py-8 text-sm">
-              Import completed · {selected.length} created · 0 updated · Consent Unknown · {result}
+              Import completed, {selected.length} created, 0 updated, Consent Unknown, {result}
             </p>
           )}
         </>
@@ -266,9 +266,9 @@ export function ImportView({
       <h2 className="mb-4 mt-10 text-sm font-semibold">Import history</h2>
       {history.map((h) => (
         <div className="border-b py-4 text-xs" key={h.id}>
-          <strong>{h.file_name}</strong> · {h.source} · {h.status}
+          <strong>{h.file_name}</strong>, {h.source}, {h.status}
           <p className="mt-2 text-muted-foreground">
-            {h.total_rows} total · {h.created_records} created · {h.updated_records} updated ·{" "}
+            {h.total_rows} total, {h.created_records} created, {h.updated_records} updated ·{" "}
             {new Date(h.created_at).toLocaleString("en-IN")}
           </p>
         </div>
@@ -278,7 +278,7 @@ export function ImportView({
       )}
       <h2 className="mb-3 mt-8 text-sm font-semibold">Archive / deletion review</h2>
       <p className="text-xs text-muted-foreground">
-        Awaiting provider approval. · Retention policy approval required; historical records and
+        Awaiting provider approval., Retention policy approval required; historical records and
         audit trails are preserved.
       </p>
     </>

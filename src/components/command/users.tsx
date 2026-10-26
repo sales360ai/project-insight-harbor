@@ -90,7 +90,7 @@ export function UsersPage() {
     <CommandShell test={!workspace} records={workspace?.records ?? []}>
       <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
         <h1 className="command-title">
-          Users & permissions<span className="text-primary">.</span>
+          Users & permissions
         </h1>
         {can && (
           <Button onClick={() => setOpen(true)}>
@@ -141,7 +141,7 @@ export function UsersPage() {
                           </p>
                         </td>
                         <td data-label="Role / scope">
-                          {r?.role} · {r?.scope}
+                          {r?.role}, {r?.scope}
                         </td>
                         <td data-label="Invitation">
                           {data.invitations.find((i) => i.email === u?.email)?.accepted_at
@@ -315,7 +315,7 @@ export function UsersPage() {
         }}
       >
         <DialogContent>
-          <DialogTitle>{change?.name} · Access change</DialogTitle>
+          <DialogTitle>{change?.name}, Access change</DialogTitle>
           <DialogDescription>
             Changes require a reason and are recorded in Audit History.
           </DialogDescription>

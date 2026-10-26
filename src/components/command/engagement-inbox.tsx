@@ -180,7 +180,7 @@ export function EngagementInbox({
                 key={f}
                 size="sm"
                 variant={filter === f ? "secondary" : "ghost"}
-                className="h-7 px-2 text-[10px]"
+                className="h-7 px-2 text-xs"
                 onClick={() => setFilter(f)}
               >
                 {f}
@@ -219,7 +219,7 @@ export function EngagementInbox({
                   <p className="truncate text-xs text-muted-foreground">
                     {text(x["latest_message"], "Delivery status unavailable.")}
                   </p>
-                  <div className="mt-3 flex justify-between gap-2 text-[10px] text-muted-foreground">
+                  <div className="mt-3 flex justify-between gap-2 text-xs text-muted-foreground">
                     <span>{text(x["channel"])}</span>
                     <time>
                       {new Date(text(x["last_activity"], r.updated_at)).toLocaleTimeString(
@@ -234,7 +234,7 @@ export function EngagementInbox({
                       <span className="status-badge ai">Needs human</span>
                     )}
                   </div>
-                  <p className="mt-2 text-[10px] text-muted-foreground">{r.owner_name}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{r.owner_name}</p>
                 </div>
               </Button>
             );
@@ -250,14 +250,14 @@ export function EngagementInbox({
             <header className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
               <div>
                 <h2 className="text-sm font-semibold">{conversation.title}</h2>
-                <p className="mt-1 text-[10px] text-muted-foreground">
-                  {conversation.reference} · {text(d["channel"])} · {conversation.owner_name}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {conversation.reference}, {text(d["channel"])}, {conversation.owner_name}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <span className="status-badge ai">
                   {d["human_takeover"] === true
-                    ? "Switched to human · automation paused"
+                    ? "Switched to human, automation paused"
                     : "Automation not connected"}
                 </span>
                 {can("assign") && (
@@ -298,22 +298,22 @@ export function EngagementInbox({
                       <article
                         className={`max-w-[90%] rounded-md border px-4 py-3 sm:max-w-[80%] ${outbound ? "bg-accent" : "bg-card"}`}
                       >
-                        <p className="mb-2 text-[10px] font-semibold text-muted-foreground">
-                          {outbound ? "Staff / outbound · Test sample" : "Customer / inbound"}
+                        <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                          {outbound ? "Staff / outbound, Test sample" : "Customer / inbound"}
                         </p>
                         <p className="whitespace-pre-wrap break-words text-xs leading-6">
                           {text(m["text"])}
                         </p>
-                        <time className="mt-3 block text-[9px] text-muted-foreground">
+                        <time className="mt-3 block text-xs text-muted-foreground">
                           {new Date(text(m["timestamp"], conversation.created_at)).toLocaleString(
                             "en-IN",
                           )}
                         </time>
-                        <p className="mt-1 text-[9px] text-muted-foreground">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           {text(m["delivery"], "Delivery status unavailable.")}
                         </p>
                         {Array.isArray(m["attachments"]) && (
-                          <p className="mt-2 text-[10px]">
+                          <p className="mt-2 text-xs">
                             Attachments require authorized channel access.
                           </p>
                         )}
@@ -326,9 +326,9 @@ export function EngagementInbox({
               )}
               {text(d["notes"], "") && (
                 <div className="border-y border-dashed bg-muted px-4 py-3">
-                  <p className="mb-2 flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                  <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                     <StickyNote size={12} />
-                    INTERNAL NOTE · NEVER SENT
+                    INTERNAL NOTE, NEVER SENT
                   </p>
                   <p className="whitespace-pre-wrap text-xs">{text(d["notes"])}</p>
                 </div>
@@ -336,8 +336,8 @@ export function EngagementInbox({
             </div>
             <footer className="space-y-3 border-t p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[10px] font-semibold">
-                  Customer reply draft · {conversation.approval_state}
+                <span className="text-xs font-semibold">
+                  Customer reply draft, {conversation.approval_state}
                 </span>
                 <Button
                   size="sm"
@@ -410,7 +410,7 @@ export function EngagementInbox({
                   disabled={!note.trim() || busy || !can("edit")}
                   onClick={() => {
                     void mutate({
-                      notes: `${text(d["notes"], "")}\n${new Date().toISOString()} · ${note}`,
+                      notes: `${text(d["notes"], "")}\n${new Date().toISOString()}, ${note}`,
                     }).then((ok) => {
                       if (ok) setNote("");
                     });
@@ -438,7 +438,7 @@ export function EngagementInbox({
                 <div className="mb-5">
                   <p className="text-sm font-semibold">{customer.title}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{customer.company}</p>
-                  <p className="mt-1 text-[10px] text-primary">{customer.reference}</p>
+                  <p className="mt-1 text-xs text-primary">{customer.reference}</p>
                 </div>
                 <dl className="space-y-4 text-xs">
                   {[
@@ -447,7 +447,7 @@ export function EngagementInbox({
                     ["Contact permission", detailsOf(customer)["contact_permission"]],
                   ].map(([k, v]) => (
                     <div key={String(k)}>
-                      <dt className="text-[10px] text-muted-foreground">{String(k)}</dt>
+                      <dt className="text-xs text-muted-foreground">{String(k)}</dt>
                       <dd className="mt-1 break-words">{text(v)}</dd>
                     </div>
                   ))}
@@ -465,10 +465,10 @@ export function EngagementInbox({
                 <Button
                   key={r.id}
                   variant="link"
-                  className="mt-2 h-auto w-full justify-start whitespace-normal p-0 text-left text-[10px]"
+                  className="mt-2 h-auto w-full justify-start whitespace-normal p-0 text-left text-xs"
                   onClick={() => onSales({ module: r.module, record: r })}
                 >
-                  {r.reference} · {r.title}
+                  {r.reference}, {r.title}
                   <ArrowUpRight size={10} />
                 </Button>
               ))}
@@ -496,9 +496,9 @@ export function EngagementInbox({
                 Create support case
               </Button>
             </div>
-            <p className="mt-5 text-[10px] text-muted-foreground">
+            <p className="mt-5 text-xs text-muted-foreground">
               {test
-                ? "Synthetic timestamps and message history · no live provider activity"
+                ? "Synthetic timestamps and message history, no live provider activity"
                 : "Delivery status unavailable."}
             </p>
           </aside>

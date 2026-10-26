@@ -213,7 +213,7 @@ export function ConfigurationView({
           )}
           {tab === "Website & touchpoints" && (
             <p className="mt-4 text-xs text-muted-foreground">
-              Integration not connected. · Connection test pending
+              Integration not connected., Connection test pending
             </p>
           )}
           {tab !== "Versions" && (
@@ -240,9 +240,9 @@ export function ConfigurationView({
                   className="h-auto p-0 text-xs"
                   onClick={() => setSelected(c)}
                 >
-                  Version {c.version} · {c.state}
+                  Version {c.version}, {c.state}
                 </Button>
-                <p className="mt-2 text-[10px] text-muted-foreground">
+                <p className="mt-2 text-xs text-muted-foreground">
                   {c.reason ?? "Initial configuration"} ·{" "}
                   {new Date(c.updated_at).toLocaleString("en-IN")}
                 </p>
@@ -270,7 +270,7 @@ export function ConfigurationView({
               <p className="text-xs font-semibold">
                 Selected version {selected.version}: {selected.state}
               </p>
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all bg-muted p-3 text-[10px]">
+              <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all bg-muted p-3 text-xs">
                 {JSON.stringify(selected.payload, null, 2)}
               </pre>
               {selected.test_results && <p className="text-xs">{text(selected.test_results)}</p>}

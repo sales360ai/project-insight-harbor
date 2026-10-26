@@ -109,7 +109,7 @@ export function EngagementPage({
       icon: ShieldCheck,
     },
     {
-      label: module === "inbox" ? "Human attention" : "Approved · not executed",
+      label: module === "inbox" ? "Human attention" : "Approved, not executed",
       value: base.filter((r) =>
         module === "inbox"
           ? detailsOf(r)["human_attention"] === true
@@ -137,7 +137,7 @@ export function EngagementPage({
     <CommandShell records={current} test={test}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="mb-2 text-[10px] text-muted-foreground">
+          <p className="mb-2 text-xs text-muted-foreground">
             {["ai", "knowledge"].includes(module)
               ? "AI & Business Knowledge"
               : ["support", "retention"].includes(module)
@@ -147,7 +147,7 @@ export function EngagementPage({
           </p>
           <h1 className="command-title">
             {moduleNames[module]}
-            <span className="text-primary">.</span>
+            
           </h1>
         </div>
         {can("create") && (
@@ -180,7 +180,7 @@ export function EngagementPage({
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             {counts.map((c) => (
               <div key={c.label} className="panel px-4 py-3">
-                <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   {c.label}
                   <c.icon size={14} />
                 </div>
@@ -189,16 +189,16 @@ export function EngagementPage({
             ))}
           </div>
           {module !== "inbox" && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y py-3 text-[10px] text-muted-foreground">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y py-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-2">
                 <span className="size-1.5 rounded-full bg-primary" />
                 Integration not connected.
               </span>
               <span>
                 {module === "knowledge"
-                  ? "Private uploads · publication requires approval"
+                  ? "Private uploads, publication requires approval"
                   : module === "calls"
-                    ? "Calling not operational · readiness checks required"
+                    ? "Calling not operational, readiness checks required"
                     : "Approval, execution and provider evidence remain separate"}
               </span>
             </div>
@@ -267,7 +267,7 @@ export function EngagementPage({
                           .filter((c) => c.module === "customers")
                           .map((c) => (
                             <option key={c.id} value={c.id}>
-                              {c.title} · {c.reference}
+                              {c.title}, {c.reference}
                             </option>
                           ))}
                       </select>
@@ -328,7 +328,7 @@ export function EngagementPage({
                             className="flex flex-wrap justify-between gap-2 border-b py-3 text-xs"
                           >
                             <span>
-                              {r.reference} · {r.title}
+                              {r.reference}, {r.title}
                             </span>
                             <span className="text-muted-foreground">{r.status}</span>
                           </div>
@@ -362,7 +362,7 @@ export function EngagementPage({
                         <span className="mt-1 size-4 rounded-sm border" />
                         <div>
                           <p className="text-xs font-medium">{c}</p>
-                          <p className="mt-2 text-[10px] text-muted-foreground">Not confirmed</p>
+                          <p className="mt-2 text-xs text-muted-foreground">Not confirmed</p>
                         </div>
                       </div>
                     ))}
@@ -440,10 +440,10 @@ export function EngagementPage({
                           {outcomes.map((o) => (
                             <span
                               className="status-badge"
-                              title={o.reasons.join(" · ")}
+                              title={o.reasons.join(", ")}
                               key={o.c.id}
                             >
-                              {o.c.title} · {o.eligible ? "Eligible" : o.reasons[0]}
+                              {o.c.title}, {o.eligible ? "Eligible" : o.reasons[0]}
                             </span>
                           ))}
                         </div>
@@ -501,8 +501,8 @@ export function EngagementPage({
                               <span className="status-badge">Completed action</span>
                             </div>
                             <div className="mt-4 flex items-center justify-between">
-                              <span className="text-[10px] text-muted-foreground">
-                                Version {text(d["current_version"], "1")} · {r.reference}
+                              <span className="text-xs text-muted-foreground">
+                                Version {text(d["current_version"], "1")}, {r.reference}
                               </span>
                               <Button variant="link" size="sm" onClick={() => setSelected(r)}>
                                 Inspect role
@@ -555,7 +555,7 @@ export function EngagementPage({
                                     {module === "knowledge" ? (
                                       <>
                                         {text(d["category"])}
-                                        <span className="mt-1 block text-[10px] text-muted-foreground">
+                                        <span className="mt-1 block text-xs text-muted-foreground">
                                           {text(d["file_type"], "Text")}
                                         </span>
                                       </>
@@ -574,8 +574,8 @@ export function EngagementPage({
                                     <span className="status-badge">{r.status}</span>
                                     {module === "knowledge" &&
                                       d["private_customer_data"] === true && (
-                                        <p className="mt-2 text-[10px] text-destructive">
-                                          Private · not general AI knowledge
+                                        <p className="mt-2 text-xs text-destructive">
+                                          Private, not general AI knowledge
                                         </p>
                                       )}
                                   </td>

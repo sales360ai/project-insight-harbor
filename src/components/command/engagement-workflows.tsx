@@ -43,7 +43,7 @@ export function StepBar({
           className={`shrink-0 text-xs ${step === i ? "bg-accent text-primary" : "text-muted-foreground"}`}
           onClick={() => onStep(i)}
         >
-          <span className="mr-1 flex size-5 items-center justify-center rounded-full border text-[10px]">
+          <span className="mr-1 flex size-5 items-center justify-center rounded-full border text-xs">
             {i + 1}
           </span>
           {name}
@@ -209,10 +209,10 @@ export function CampaignFlow({
                   className="flex flex-wrap justify-between gap-2 py-3 text-xs"
                 >
                   <span>
-                    {c.customer.title} · {c.customer.reference}
+                    {c.customer.title}, {c.customer.reference}
                   </span>
                   <span className={c.eligible ? "text-primary" : "text-destructive"}>
-                    {c.eligible ? "Eligible" : c.reasons.join(" · ")}
+                    {c.eligible ? "Eligible" : c.reasons.join(", ")}
                   </span>
                 </div>
               ))}
@@ -274,7 +274,7 @@ export function CampaignFlow({
           <section>
             <h3 className="mb-4 text-lg font-semibold">Preview</h3>
             <p className="mb-3 text-xs text-muted-foreground">
-              {sample?.title ?? "No eligible sample recipient"} · {channel}
+              {sample?.title ?? "No eligible sample recipient"}, {channel}
             </p>
             <p className="whitespace-pre-wrap border-y py-6 text-sm">
               {preview.preview || "No content prepared."}
@@ -441,10 +441,10 @@ export function KnowledgeFlow({
         {step === 0 && (
           <>
             <p className="mb-4 text-sm">
-              {text(d["file_name"], record.title)} · {text(d["file_type"], "Text")}
+              {text(d["file_name"], record.title)}, {text(d["file_type"], "Text")}
             </p>
             <p className="mb-4 text-xs text-muted-foreground">
-              Private file access · uploading never approves content.
+              Private file access, uploading never approves content.
             </p>
             <Button size="sm" onClick={onEdit}>
               Enter / upload source
@@ -500,7 +500,7 @@ export function KnowledgeFlow({
           <>
             <p className="mb-5 text-sm">
               Publication:{" "}
-              {record.status === "Published" ? "Published · approved source" : "Not published"}
+              {record.status === "Published" ? "Published, approved source" : "Not published"}
             </p>
             <p className="mb-5 text-xs text-muted-foreground">
               Approval and publication are separate. Private content needs explicit publication
@@ -543,11 +543,11 @@ export function KnowledgeFlow({
               </p>
             )}
             <h4 className="mb-3 text-xs font-semibold">
-              Eligible approved sources · not a claim of answer citations
+              Eligible approved sources, not a claim of answer citations
             </h4>
             {sources.map((s) => (
               <p key={s.id} className="mb-2 text-xs text-primary">
-                {s.reference} · {s.title}
+                {s.reference}, {s.title}
               </p>
             ))}
             {test && (
