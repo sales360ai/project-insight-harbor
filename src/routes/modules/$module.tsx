@@ -6,5 +6,5 @@ import { ModulePage } from '@/components/command/records';
 import { UsersPage } from '@/components/command/users';
 import { useWorkspace } from '@/components/command/workspace';
 const options=queryOptions({queryKey:['test-records'],queryFn:()=>getTestRecords()});
-export const Route=createFileRoute('/modules/$module')({validateSearch:(s:Record<string,unknown>)=>({q:typeof s['q']==='string'?s['q']:undefined}),head:({params})=>pageHead(moduleNames[params.module]??'Workspace'),loader:({context})=>context.queryClient.ensureQueryData(options),component:Module});
-function Module(){const {module}=Route.useParams();const {q}=Route.useSearch();const {data}=useSuspenseQuery(options);const {workspace}=useWorkspace();if(module==='users')return <UsersPage/>;return <ModulePage key={`${module}-${q??''}`} module={module} q={q} records={workspace?.records??data} test={!workspace}/>;}
+export const Route=createFileRoute('/modules/$module')({validateSearch:(s:Record<string,unknown>):{q?:string}=>(typeof s['q']==='string'?{q:s['q']}:{}),head:({params})=>pageHead(moduleNames[params.module]??'Workspace'),loader:({context})=>context.queryClient.ensureQueryData(options),component:Module});
+function Module(){const {module}=Route.useParams();const {q}=Route.useSearch();const {data}=useSuspenseQuery(options);const {workspace}=useWorkspace();if(module==='users')return <UsersPage/>;return <ModulePage key={`${module}-${q??''}`} module={module} q={q??''} records={workspace?.records??data} test={!workspace}/>;}

@@ -10,7 +10,7 @@ export function AuthPage({mode='login'}:{mode?:'login'|'activate'|'reset'}) {
  useEffect(()=>{if(mode==='login')return;const hash=new URLSearchParams(window.location.hash.slice(1));const expected=mode==='reset'?'recovery':'invite';const hashType=hash.get('type');if(hash.get('error')){setError(mode==='activate'?'Expired invitation. Ask your administrator for a new invitation.':'Password reset link expired. Request a new link.');return;}void supabase.auth.getSession().then(({data})=>{if(data.session&&(!hashType||hashType===expected))setValidLink(true);else setError(mode==='activate'?'Expired invitation. Ask your administrator for a new invitation.':'Password reset link expired. Request a new link.');});},[mode]);
  const verify=async()=>{const {data:assurance}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();const {data:roleRows}=await supabase.from('command_user_roles').select('role');if(roleRows?.some(r=>r.role==='Super Admin')&&assurance?.currentLevel!=='aal2'){
  const {data:factors}=await supabase.auth.mfa.listFactors();const verified=factors?.totp.find(f=>f.status==='verified');if(verified){setFactorId(verified.id);setMfa(true);return;}
- for(const f of factors?.totp.filter(f=>f.status==='unverified')??[])await supabase.auth.mfa.unenroll({factorId:f.id});
+ for(const f of factors?.all.filter(f=>f.status==='unverified')??[])await supabase.auth.mfa.unenroll({factorId:f.id});
  const {data:enrolled,error:e}=await supabase.auth.mfa.enroll({factorType:'totp',friendlyName:'Command Centre'});if(e)throw e;if(enrolled){setQr(enrolled.totp.qr_code);setFactorId(enrolled.id);setMfa(true);}return;
  }await navigate({to:'/dashboard'});};
  const submit=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{
