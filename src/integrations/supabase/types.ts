@@ -14,16 +14,310 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      command_activity: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string
+          created_at: string
+          id: string
+          is_ai: boolean
+          record_id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name: string
+          created_at?: string
+          id?: string
+          is_ai?: boolean
+          record_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string
+          created_at?: string
+          id?: string
+          is_ai?: boolean
+          record_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "command_activity_record_id_fkey"
+            columns: ["record_id"]
+            isOneToOne: false
+            referencedRelation: "command_records"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      command_invitations: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          full_name: string
+          id: string
+          role: Database["public"]["Enums"]["command_role"]
+          updated_at: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          email: string
+          expires_at?: string
+          full_name: string
+          id?: string
+          role: Database["public"]["Enums"]["command_role"]
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          full_name?: string
+          id?: string
+          role?: Database["public"]["Enums"]["command_role"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      command_login_limits: {
+        Row: {
+          attempts: number
+          key: string
+          locked_until: string | null
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          key: string
+          locked_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          key?: string
+          locked_until?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      command_permissions: {
+        Row: {
+          actions: string[]
+          id: string
+          module: string
+          role: Database["public"]["Enums"]["command_role"]
+        }
+        Insert: {
+          actions: string[]
+          id?: string
+          module: string
+          role: Database["public"]["Enums"]["command_role"]
+        }
+        Update: {
+          actions?: string[]
+          id?: string
+          module?: string
+          role?: Database["public"]["Enums"]["command_role"]
+        }
+        Relationships: []
+      }
+      command_records: {
+        Row: {
+          amount: number
+          approval_state: string
+          assigned_to: string | null
+          company: string | null
+          created_at: string
+          customer_key: string | null
+          delivery_state: string
+          due_at: string | null
+          environment: string
+          execution_state: string
+          id: string
+          is_ai: boolean
+          is_demo: boolean
+          module: string
+          next_action: string | null
+          owner_name: string
+          reference: string
+          source: string
+          status: string
+          team: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          amount?: number
+          approval_state?: string
+          assigned_to?: string | null
+          company?: string | null
+          created_at?: string
+          customer_key?: string | null
+          delivery_state?: string
+          due_at?: string | null
+          environment?: string
+          execution_state?: string
+          id?: string
+          is_ai?: boolean
+          is_demo?: boolean
+          module: string
+          next_action?: string | null
+          owner_name?: string
+          reference: string
+          source?: string
+          status?: string
+          team?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          approval_state?: string
+          assigned_to?: string | null
+          company?: string | null
+          created_at?: string
+          customer_key?: string | null
+          delivery_state?: string
+          due_at?: string | null
+          environment?: string
+          execution_state?: string
+          id?: string
+          is_ai?: boolean
+          is_demo?: boolean
+          module?: string
+          next_action?: string | null
+          owner_name?: string
+          reference?: string
+          source?: string
+          status?: string
+          team?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      command_settings: {
+        Row: {
+          created_at: string
+          environment: string
+          id: number
+          invitation_days: number
+          lockout_minutes: number
+          max_login_attempts: number
+          session_minutes: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          environment?: string
+          id?: number
+          invitation_days?: number
+          lockout_minutes?: number
+          max_login_attempts?: number
+          session_minutes?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          environment?: string
+          id?: number
+          invitation_days?: number
+          lockout_minutes?: number
+          max_login_attempts?: number
+          session_minutes?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      command_user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["command_role"]
+          scope: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["command_role"]
+          scope?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["command_role"]
+          scope?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      staff_profiles: {
+        Row: {
+          active: boolean
+          created_at: string
+          full_name: string
+          id: string
+          notifications: boolean
+          team: string
+          timezone: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          full_name?: string
+          id: string
+          notifications?: boolean
+          team?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          full_name?: string
+          id?: string
+          notifications?: boolean
+          team?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      command_can: {
+        Args: { _action: string; _module: string }
+        Returns: boolean
+      }
+      command_is_admin: { Args: never; Returns: boolean }
+      command_login_check: { Args: { _key: string }; Returns: boolean }
+      command_login_result: {
+        Args: { _key: string; _success: boolean }
+        Returns: undefined
+      }
+      command_scope: {
+        Args: { _assigned: string; _team: string }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      command_role:
+        | "Super Admin"
+        | "Sales/Operations User"
+        | "Knowledge Contributor"
+        | "Reporting Viewer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +444,13 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      command_role: [
+        "Super Admin",
+        "Sales/Operations User",
+        "Knowledge Contributor",
+        "Reporting Viewer",
+      ],
+    },
   },
 } as const
