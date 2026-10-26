@@ -19,7 +19,7 @@ export const saveEngagement=createServerFn({method:'POST'}).middleware([requireS
  if(!old&&!['Draft','New','Open','Paused','Submitted'].includes(data.status))throw new Error('Create a draft or pending record first.');
  if(['Active','Published'].includes(data.status)){const {data:publish}=await supabase.rpc('command_can',{_module:data.module,_action:'approve'});if(!publish)throw new Error('Publication permission is required.');}
  let owner=profile.full_name;if(data.assigned_to){const staff=await supabase.from('staff_profiles').select('full_name').eq('id',data.assigned_to).single();if(staff.error||!staff.data)throw new Error('Assigned staff is unavailable.');owner=staff.data.full_name;}
- const patch={title:data.title,customer_key:data.customer_key,related_record_id:data.related_record_id,assigned_to:data.assigned_to,owner_name:owner,status:data.status,details:merged};
+ const patch={title:data.title,customer_key:data.customer_key,related_record_id:data.related_record_id,assigned_to:data.assigned_to,owner_name:owner,status:data.status,details:JSON.parse(JSON.stringify(merged)) as Json};
  const result=old?await supabase.from('command_records').update(patch).eq('id',old.id).select('*').single():await supabase.from('command_records').insert({...patch,module:data.module,reference:`${data.module.slice(0,3).toUpperCase()}-${crypto.randomUUID().slice(0,8).toUpperCase()}`,team:profile.team,source:'Manual',environment:'Test',is_demo:false}).select('*').single();
  if(result.error||!result.data)throw new Error(result.error?.message??'Could not save record.');return result.data;
 });
@@ -43,5 +43,5 @@ export const attachKnowledgeFile=createServerFn({method:'POST'}).middleware([req
  const {data:can}=await context.supabase.rpc('command_can',{_module:'knowledge',_action:'edit'});if(!can||!data.path.startsWith(`${context.userId}/${data.id}/`)||data.path.includes('..'))throw new Error('Invalid upload.');
  const r=await context.supabase.from('command_records').select('*').eq('id',data.id).eq('module','knowledge').single();if(r.error||!r.data||r.data.is_demo)throw new Error('You do not have permission to view this record.');
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const folder=data.path.slice(0,data.path.lastIndexOf('/'));const listed=await supabaseAdmin.storage.from('command-knowledge').list(folder);if(listed.error||!listed.data.some(f=>`${folder}/${f.name}`===data.path))throw new Error('Upload could not be verified.');
- const updated=await context.supabase.from('command_records').update({status:'Submitted',details:{...detailsOf(r.data),storage_path:data.path,file_type:data.mime,file_name:data.name}}).eq('id',r.data.id);if(updated.error)throw new Error(updated.error.message);return {ok:true};
+ const updated=await context.supabase.from('command_records').update({status:'Submitted',details:JSON.parse(JSON.stringify({...detailsOf(r.data),storage_path:data.path,file_type:data.mime,file_name:data.name})) as Json}).eq('id',r.data.id);if(updated.error)throw new Error(updated.error.message);return {ok:true};
 });
