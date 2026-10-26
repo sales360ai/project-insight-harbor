@@ -8,6 +8,7 @@
 - [ ] Initial Super Admin activation (requires two real staff email addresses)
 
 # Phase 2
+- [x] Explain “Always allow” database approvals (only the user can save this preference)
 - [ ] Cross-linked sales records and realistic Supabase Test data across nine modules
 - [ ] Leads list/detail, qualification, duplicate review and sales actions
 - [ ] Customer360 tabs, summaries, consent and linked records
