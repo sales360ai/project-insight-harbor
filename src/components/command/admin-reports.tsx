@@ -139,7 +139,7 @@ export function ReportsView({
         </div>
       </div>
       <div className="report-filters mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
-        <label className="text-[10px]">
+        <label className="text-xs">
           From
           <input
             aria-label="Report from date"
@@ -149,7 +149,7 @@ export function ReportsView({
             onChange={(e) => setFilters({ ...filters, from: e.target.value })}
           />
         </label>
-        <label className="text-[10px]">
+        <label className="text-xs">
           To
           <input
             aria-label="Report to date"
@@ -160,7 +160,7 @@ export function ReportsView({
           />
         </label>
         {(["source", "product", "person", "stage", "segment"] as const).map((k) => (
-          <label key={k} className="text-[10px] capitalize">
+          <label key={k} className="text-xs capitalize">
             {k}
             <select
               aria-label={`Report ${k}`}
@@ -199,7 +199,7 @@ export function ReportsView({
                 >
                   {typeof m.value === "number" ? m.value.toLocaleString("en-IN") : m.value}
                 </p>
-                <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
+                <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                   {m.calculation}
                 </p>
               </article>

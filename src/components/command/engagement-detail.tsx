@@ -121,7 +121,7 @@ export function EngagementDetail({
           <span className="status-badge">{record.status}</span>
           <span className="status-badge ai">Approval: {record.approval_state}</span>
           <span className="status-badge">Execution: {record.execution_state}</span>
-          <span className="text-[10px] text-muted-foreground">{record.delivery_state}</span>
+          <span className="text-xs text-muted-foreground">{record.delivery_state}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {can("edit") && (
@@ -541,7 +541,7 @@ export function EngagementDetail({
                 .filter(([k]) => !hidden.has(k))
                 .map(([k, v]) => (
                   <div key={k} className="min-w-0 border-b pb-3">
-                    <dt className="mb-2 text-[10px] capitalize text-muted-foreground">
+                    <dt className="mb-2 text-xs capitalize text-muted-foreground">
                       {k.replaceAll("_", " ")}
                     </dt>
                     <dd className="whitespace-pre-wrap break-words text-xs leading-6">{text(v)}</dd>
@@ -550,7 +550,7 @@ export function EngagementDetail({
             </dl>
             {text(d["notes"], "") && (
               <section className="border-y border-dashed bg-muted p-4">
-                <h3 className="mb-2 text-[10px] font-semibold">
+                <h3 className="mb-2 text-xs font-semibold">
                   INTERNAL NOTES · NOT CUSTOMER MESSAGES
                 </h3>
                 <p className="whitespace-pre-wrap text-xs">{text(d["notes"])}</p>

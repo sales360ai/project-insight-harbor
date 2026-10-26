@@ -102,13 +102,13 @@ export function AdminPage({
   return (
     <CommandShell test={test} records={records}>
       <div className="mb-6">
-        <p className="mb-2 text-[10px] text-muted-foreground">
+        <p className="mb-2 text-xs text-muted-foreground">
           {["revenue", "reports"].includes(module) ? "Insights" : "Administration"} /{" "}
           {dictionary ? "Metric Dictionary" : moduleNames[module]}
         </p>
         <h1 className="command-title">
           {dictionary ? "Metric Dictionary" : moduleNames[module]}
-          <span className="text-primary">.</span>
+          
         </h1>
       </div>
       {!allowed ? (
@@ -169,7 +169,7 @@ export function AdminPage({
                         <p className="mt-2 text-xs">
                           {r.evidence} · {r.age} days since update
                         </p>
-                        <p className="mt-2 text-[10px] text-muted-foreground">
+                        <p className="mt-2 text-xs text-muted-foreground">
                           {r.explanation} · Known value:{" "}
                           {r.record.amount
                             ? `${r.record.amount.toLocaleString("en-IN")} (record currency)`
@@ -331,7 +331,7 @@ export function AdminPage({
                 <div className="grid gap-3 border-b py-4 sm:grid-cols-3" key={n}>
                   <div className="text-xs font-semibold">
                     {n}
-                    <p className="mt-2 font-normal text-muted-foreground">
+                    <p className="mt-2 font-medium text-muted-foreground">
                       Paused · Trigger not configured
                     </p>
                   </div>
@@ -364,7 +364,7 @@ export function AdminPage({
                     <p className="mt-3 text-xs text-muted-foreground">
                       Insufficient data to calculate this metric.
                     </p>
-                    <p className="mt-2 text-[10px] text-muted-foreground">
+                    <p className="mt-2 text-xs text-muted-foreground">
                       Provider evidence not available · review the provider portal
                     </p>
                   </section>
@@ -448,7 +448,7 @@ export function AdminPage({
                 <h3 className="mb-2 text-xs font-semibold">
                   {k === "previous_values" ? "Previous values" : "Updated values"}
                 </h3>
-                <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all bg-muted p-3 text-[10px]">
+                <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all bg-muted p-3 text-xs">
                   {JSON.stringify(selectedAudit?.[k as "previous_values"], null, 2)}
                 </pre>
               </div>

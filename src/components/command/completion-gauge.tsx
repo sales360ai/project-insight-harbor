@@ -8,6 +8,6 @@ export function CompletionGauge({completed,total,onClick}:{completed:number;tota
   <svg viewBox="0 0 240 145" className="h-full! w-full!" role="img" aria-label={total?`${percent}% of AI actions completed`:'Insufficient data to calculate this metric.'}>
    {Array.from({length:segments},(_,i)=>{const start=Math.PI-i*Math.PI/segments-.012;const end=Math.PI-(i+1)*Math.PI/segments+.012;const a=point(start,103);const b=point(end,103);const c=point(end,77);const d=point(start,77);return <path key={i} d={`M ${a.x} ${a.y} A 103 103 0 0 1 ${b.x} ${b.y} L ${c.x} ${c.y} A 77 77 0 0 0 ${d.x} ${d.y} Z`} fill={i/segments<percent/100?'var(--primary)':'var(--gauge-track)'} />;})}
   </svg>
-  <span className="absolute inset-x-0 top-[80px] text-center"><span className="block text-[25px] font-bold text-foreground">{total?`${percent}%`:'—'}</span><span className="mt-1 block text-[9px] font-normal text-muted-foreground">AI actions completed</span></span>
+  <span className="absolute inset-x-0 top-[80px] text-center"><span className="block text-[25px] font-bold text-foreground">{total?`${percent}%`:'—'}</span><span className="mt-1 block text-xs font-medium text-muted-foreground">AI actions completed</span></span>
  </Button>;
 }

@@ -61,7 +61,7 @@ export function IntegrationsView({
             </div>
             <h2 className="text-sm font-semibold">{name}</h2>
             <p className="mt-2 min-h-8 text-xs text-muted-foreground">{purpose}</p>
-            <dl className="mt-5 space-y-2 text-[10px]">
+            <dl className="mt-5 space-y-2 text-xs">
               <div className="flex justify-between gap-3">
                 <dt>Account / project</dt>
                 <dd>{id === "supabase" ? "AI Commend Centre" : "Not configured"}</dd>

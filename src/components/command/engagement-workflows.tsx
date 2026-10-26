@@ -43,7 +43,7 @@ export function StepBar({
           className={`shrink-0 text-xs ${step === i ? "bg-accent text-primary" : "text-muted-foreground"}`}
           onClick={() => onStep(i)}
         >
-          <span className="mr-1 flex size-5 items-center justify-center rounded-full border text-[10px]">
+          <span className="mr-1 flex size-5 items-center justify-center rounded-full border text-xs">
             {i + 1}
           </span>
           {name}
