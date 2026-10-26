@@ -224,38 +224,32 @@ export const revenueAction = createServerFn({ method: "POST" })
       _action: "create",
     });
     if (!create) throw new Error("You do not have permission to view this record.");
-    const { error } = await context.supabase
-      .from("command_records")
-      .insert({
-        module,
-        reference:
-          (module === "tasks" ? "TSK" : module === "approvals" ? "APR" : "REV") +
-          "-" +
-          crypto.randomUUID().slice(0, 8),
-        title: data.issue,
-        customer_key: r.customer_key,
-        company: r.company,
-        assigned_to: r.assigned_to,
-        team: r.team,
-        owner_name: r.owner_name,
-        related_record_id: r.id,
-        environment: r.environment,
-        status:
-          module === "tasks"
-            ? "Pending"
-            : module === "approvals"
-              ? "Awaiting approval"
-              : data.action,
-        details: {
-          issue: data.issue,
-          decision_reason: data.reason,
-          outcome: data.action === "Completed" ? data.reason : "Not recorded",
-          supporting_reference: r.reference,
-          created_by: "Human",
-        },
-        next_action: data.reason,
-        due_at: new Date(Date.now() + 86400000).toISOString(),
-      });
+    const { error } = await context.supabase.from("command_records").insert({
+      module,
+      reference:
+        (module === "tasks" ? "TSK" : module === "approvals" ? "APR" : "REV") +
+        "-" +
+        crypto.randomUUID().slice(0, 8),
+      title: data.issue,
+      customer_key: r.customer_key,
+      company: r.company,
+      assigned_to: r.assigned_to,
+      team: r.team,
+      owner_name: r.owner_name,
+      related_record_id: r.id,
+      environment: r.environment,
+      status:
+        module === "tasks" ? "Pending" : module === "approvals" ? "Awaiting approval" : data.action,
+      details: {
+        issue: data.issue,
+        decision_reason: data.reason,
+        outcome: data.action === "Completed" ? data.reason : "Not recorded",
+        supporting_reference: r.reference,
+        created_by: "Human",
+      },
+      next_action: data.reason,
+      due_at: new Date(Date.now() + 86400000).toISOString(),
+    });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -300,15 +294,13 @@ export const logSensitiveExport = createServerFn({ method: "POST" })
         throw new Error("You do not have permission to view this record.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin
-      .from("command_audit")
-      .insert({
-        actor_id: context.userId,
-        actor_name: "Staff",
-        action: "Sensitive export: " + data.format,
-        module: data.module,
-        reason: "Permission-scoped export",
-        updated_values: { record_count: data.ids.length },
-      });
+    await supabaseAdmin.from("command_audit").insert({
+      actor_id: context.userId,
+      actor_name: "Staff",
+      action: "Sensitive export: " + data.format,
+      module: data.module,
+      reason: "Permission-scoped export",
+      updated_values: { record_count: data.ids.length },
+    });
     return { ok: true };
   });
