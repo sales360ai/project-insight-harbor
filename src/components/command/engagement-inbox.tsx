@@ -28,6 +28,8 @@ import { type SalesFormSeed } from "./sales-form";
 import { useWorkspace } from "./workspace";
 import { toast } from "sonner";
 import { useEngagementAi } from "./use-engagement-ai";
+import {VirtualList} from "./admin-common";
+import {useDebounced} from "./use-debounced";
 export function EngagementInbox({
   records,
   test,
@@ -54,6 +56,7 @@ export function EngagementInbox({
   const initialConversation = all.find((r) => r.reference === q) ?? all[0];
   const [selected, setSelected] = useState(initialConversation?.id ?? "");
   const [search, setSearch] = useState("");
+  const debouncedSearch=useDebounced(search);
   const [channel, setChannel] = useState("All channels");
   const [filter, setFilter] = useState("All");
   const [draft, setDraft] = useState(
@@ -78,7 +81,7 @@ export function EngagementInbox({
         [r.title, x["latest_message"], r.company]
           .join(" ")
           .toLowerCase()
-          .includes(search.toLowerCase()) &&
+          .includes(debouncedSearch.toLowerCase()) &&
         (channel === "All channels" || x["channel"] === channel) &&
         (filter === "All" ||
           (filter === "Unread" && x["unread"] === true) ||
@@ -186,7 +189,7 @@ export function EngagementInbox({
           </div>
         </div>
         <div className="max-h-96 overflow-y-auto lg:max-h-[720px]">
-          {rows.map((r) => {
+          <VirtualList items={rows} estimate={160} render={(r) => {
             const x = detailsOf(r);
             return (
               <Button
@@ -214,7 +217,7 @@ export function EngagementInbox({
                     )}
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
-                    {text(x["latest_message"], "No messages yet")}
+                    {text(x["latest_message"], "Delivery status unavailable.")}
                   </p>
                   <div className="mt-3 flex justify-between gap-2 text-[10px] text-muted-foreground">
                     <span>{text(x["channel"])}</span>
@@ -235,9 +238,9 @@ export function EngagementInbox({
                 </div>
               </Button>
             );
-          })}
+          }}/>
           {!rows.length && (
-            <p className="p-8 text-xs text-muted-foreground">No conversations match.</p>
+            <p className="p-8 text-xs text-muted-foreground">No enquiries match these filters.</p>
           )}
         </div>
       </aside>
@@ -319,7 +322,7 @@ export function EngagementInbox({
                   );
                 })
               ) : (
-                <p className="text-xs text-muted-foreground">No provider messages received.</p>
+                <p className="text-xs text-muted-foreground">Delivery status unavailable.</p>
               )}
               {text(d["notes"], "") && (
                 <div className="border-y border-dashed bg-muted px-4 py-3">

@@ -1,0 +1,11 @@
+revoke all on function public.command_audit_change() from public,anon,authenticated;grant execute on function public.command_audit_change() to service_role;
+revoke all on function public.command_config_guard() from public,anon,authenticated;grant execute on function public.command_config_guard() to service_role;
+alter function public.command_pipeline_stages() security invoker;
+alter function public.command_publish_config(uuid,jsonb) security invoker;
+alter function public.command_staff_change(uuid,text,text,text,uuid) security invoker;
+alter function public.command_import_contacts(text,text,jsonb) security invoker;
+grant insert,update,delete on public.command_user_roles to authenticated;
+create policy role_admin_create on public.command_user_roles for insert to authenticated with check(command_is_admin());create policy role_admin_edit on public.command_user_roles for update to authenticated using(command_is_admin()) with check(command_is_admin());create policy role_admin_remove on public.command_user_roles for delete to authenticated using(command_is_admin());
+grant update on public.command_invitations to authenticated;create policy invitation_admin_edit on public.command_invitations for update to authenticated using(command_is_admin()) with check(command_is_admin());
+grant insert,update on public.command_imports to authenticated;create policy imports_create on public.command_imports for insert to authenticated with check(command_can('import','configure') and uploaded_by=auth.uid());create policy imports_update on public.command_imports for update to authenticated using(command_can('import','configure') and uploaded_by=auth.uid()) with check(command_can('import','configure') and uploaded_by=auth.uid());
+grant insert on public.command_audit to authenticated;create policy audit_admin_event on public.command_audit for insert to authenticated with check(command_is_admin() and actor_id=auth.uid() and module='users' and previous_values is null and updated_values is null);

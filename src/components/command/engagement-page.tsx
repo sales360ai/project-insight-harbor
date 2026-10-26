@@ -596,7 +596,7 @@ export function EngagementPage({
                       </div>
                       {!rows.length && (
                         <p className="py-16 text-center text-xs text-muted-foreground">
-                          No records match these filters.
+                          No enquiries match these filters.
                         </p>
                       )}
                     </section>
