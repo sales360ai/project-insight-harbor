@@ -57,7 +57,7 @@ export function segmentCustomers(records:CommandRecord[],segment:string,service=
  });
 }
 export function validateEngagement(module:string,status:string,approval:string,d:Record<string,unknown>,oldStatus='') {
- if(!(engagementStatuses[module]??[]).includes(status)&&!['Draft','Awaiting approval','Approved','Changes Requested'].includes(status))throw new Error('Invalid record status.');
+ if(!(engagementStatuses[module]??[]).includes(status)&&!['Awaiting approval','Approved','Changes Requested'].includes(status))throw new Error('Invalid record status.');
  if(module==='inbox'&&!channels.includes(d['channel'] as typeof channels[number]))throw new Error('Calls belong in the Calls section.');
  if(['Published','Active'].includes(status)&&approval!=='Approved')throw new Error('An approved version is required.');
  if(module==='templates'&&status==='Active'&&!templateCanActivate(String(d['channel']),approval,String(d['provider_approval'])))throw new Error('Awaiting provider approval.');

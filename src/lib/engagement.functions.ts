@@ -16,6 +16,7 @@ export const saveEngagement=createServerFn({method:'POST'}).middleware([requireS
  const permitted=new Set([...(engagementFields[data.module]??[]).map(f=>f[0]),'notes','decision_reason','human_takeover','unread','sequence','pause_reason']);
  const safe:Record<string,Json>={};for(const [k,v] of Object.entries(data.details)){if(!permitted.has(k))continue;if(typeof v==='string'&&v.length>20000)throw new Error('Content is too long.');if(!['string','boolean','number'].includes(typeof v)&&!Array.isArray(v))throw new Error('Invalid field value.');safe[k]=JSON.parse(JSON.stringify(v)) as Json;}
  const merged={...(old?detailsOf(old):{}),...safe};validateEngagement(data.module,data.status,old?.approval_state??'Not required',merged,old?.status);
+ if(old&&data.status==='Approved'&&old.status!=='Approved')throw new Error('Use the approval queue for review decisions.');
  if(!old&&!['Draft','New','Open','Paused','Submitted'].includes(data.status))throw new Error('Create a draft or pending record first.');
  if(['Active','Published'].includes(data.status)){const {data:publish}=await supabase.rpc('command_can',{_module:data.module,_action:'approve'});if(!publish)throw new Error('Publication permission is required.');}
  let owner=profile.full_name;if(data.assigned_to){const staff=await supabase.from('staff_profiles').select('full_name').eq('id',data.assigned_to).single();if(staff.error||!staff.data)throw new Error('Assigned staff is unavailable.');owner=staff.data.full_name;}
