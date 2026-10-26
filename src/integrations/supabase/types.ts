@@ -52,6 +52,30 @@ export type Database = {
           },
         ]
       }
+      command_ai_access: {
+        Row: {
+          code: number | null
+          id: number
+          paused: boolean
+          reason: string | null
+          updated_at: string
+        }
+        Insert: {
+          code?: number | null
+          id?: number
+          paused?: boolean
+          reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          code?: number | null
+          id?: number
+          paused?: boolean
+          reason?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       command_invitations: {
         Row: {
           accepted_at: string | null
