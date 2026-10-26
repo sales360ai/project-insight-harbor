@@ -15,3 +15,6 @@
 - Provider delivery and WooCommerce commerce states are not editable staff statuses, preserving their external source of truth.
 - Phase 2 extends command_records with module-specific details and same-customer related-record links; sales views and shared forms live in the existing command directory to preserve the foundation.
 - Lifecycle validation is enforced in server functions and database triggers; quotation revisions and approval requests use transactional SQL functions, and material edits reset approval independently of delivery.
+- Phase 3 engagement views extend the command shell and generic record store; provider evidence is immutable to staff, while approvals use a transactional request RPC and separate execution state.
+- Knowledge files remain in private Supabase Storage with record-scoped reads and short-lived signed links; file processing is a separate gate from approval and publication.
+- AI calls use authenticated permission-scoped server functions and server-only streamed Responses helpers; durable access blocks are stored in Supabase, and read-only draft generation never invokes customer sending or commercial actions.

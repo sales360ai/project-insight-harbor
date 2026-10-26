@@ -1,21 +1,508 @@
-import { useState } from 'react';
-import { MessageSquare,Mail,Phone,Search,Send,Sparkles,ShieldCheck,UserRound,Pause,Play,StickyNote,Plus,ArrowUpRight } from 'lucide-react';
-import { useServerFn } from '@tanstack/react-start';
-import { Button } from '@/components/ui/button';
-import { type CommandRecord } from '@/lib/command-model';
-import { detailsOf,text } from '@/lib/sales-model';
-import { saveEngagement,requestEngagementApproval,checkCommunication } from '@/lib/engagement.functions';
-import { type EngagementSeed } from './engagement-form';
-import { type SalesFormSeed } from './sales-form';
-import { useWorkspace } from './workspace';
-import { toast } from 'sonner';
-import { useEngagementAi } from './use-engagement-ai';
-export function EngagementInbox({records,test,onForm,onSales,onRefresh}:{records:CommandRecord[];test:boolean;onForm:(s:EngagementSeed)=>void;onSales:(s:SalesFormSeed)=>void;onRefresh:()=>Promise<void>}) {
- const {workspace}=useWorkspace();const can=(a:string)=>test||workspace?.permissions.some(p=>p.module==='inbox'&&p.actions.includes(a));const all=records.filter(r=>r.module==='inbox'&&['Website chat','WhatsApp','Email','SMS replies'].includes(text(detailsOf(r)['channel'])));const [selected,setSelected]=useState(all[0]?.id??'');const [search,setSearch]=useState('');const [channel,setChannel]=useState('All channels');const [filter,setFilter]=useState('All');const [draft,setDraft]=useState(text(all[0]?detailsOf(all[0])['draft']:'',''));const ai=useEngagementAi(test);const [note,setNote]=useState('');const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);const save=useServerFn(saveEngagement);const request=useServerFn(requestEngagementApproval);const check=useServerFn(checkCommunication);const conversation=all.find(r=>r.id===selected);const d=conversation?detailsOf(conversation):{};const customer=records.find(r=>r.module==='customers'&&r.customer_key===conversation?.customer_key);const rows=all.filter(r=>{const x=detailsOf(r);return [r.title,x['latest_message'],r.company].join(' ').toLowerCase().includes(search.toLowerCase())&&(channel==='All channels'||x['channel']===channel)&&(filter==='All'||filter==='Unread'&&x['unread']===true||filter==='Needs attention'&&x['human_attention']===true||filter==='Human'&&x['human_takeover']===true);}).sort((a,b)=>text(detailsOf(b)['last_activity'],b.updated_at).localeCompare(text(detailsOf(a)['last_activity'],a.updated_at)));
- const mutate=async(patch:Record<string,unknown>)=>{if(!conversation)return;if(test){setNotice('Test records are read-only. Sign in to save notes or switch automation.');return false;}setBusy(true);try{await save({data:{id:conversation.id,module:'inbox',title:conversation.title,customer_key:conversation.customer_key,related_record_id:conversation.related_record_id,assigned_to:conversation.assigned_to,status:conversation.status,details:patch}});await onRefresh();setNotice('Record updated — nothing sent.');return true;}catch(e){setNotice(e instanceof Error?e.message:'Could not update conversation.');return false;}finally{setBusy(false);}};
- const send=async(approval=false)=>{if(!conversation)return;if(test){setNotice('Test activity — not sent to a customer.');return;}if(draft!==text(d['draft'],'')){setNotice('Save the edited draft before requesting approval or sending.');return;}setBusy(true);try{if(approval){await request({data:{id:conversation.id}});await onRefresh();setNotice('Approval requested — not yet sent.');}else{const result=await check({data:{id:conversation.id,testContacts:false}});setNotice(result.error);}}catch(e){setNotice(e instanceof Error?e.message:'Unable to proceed.');}finally{setBusy(false);}};
- return <div className="grid min-h-[680px] overflow-hidden rounded-md border lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_230px]">
- <aside className="border-b bg-muted/40 lg:border-r lg:border-b-0"><div className="space-y-3 border-b p-4"><label className="flex items-center gap-2"><Search size={14}/><input aria-label="Search conversations" className="min-w-0 flex-1 bg-transparent text-xs outline-none" placeholder="Search conversations…" value={search} onChange={e=>setSearch(e.target.value)}/></label><select className="filter-select w-full max-w-none" aria-label="Inbox channel" value={channel} onChange={e=>setChannel(e.target.value)}>{['All channels','Website chat','WhatsApp','Email','SMS replies'].map(c=><option key={c}>{c}</option>)}</select><div className="flex flex-wrap gap-1">{['All','Unread','Needs attention','Human'].map(f=><Button key={f} size="sm" variant={filter===f?'secondary':'ghost'} className="h-7 px-2 text-[10px]" onClick={()=>setFilter(f)}>{f}</Button>)}</div></div><div className="max-h-96 overflow-y-auto lg:max-h-[720px]">{rows.map(r=>{const x=detailsOf(r);return <Button key={r.id} variant="ghost" className={`h-auto w-full justify-start rounded-none border-b px-4 py-5 text-left ${selected===r.id?'bg-accent':''}`} onClick={()=>{setSelected(r.id);setDraft(text(x['draft'],''));setNotice('');}}><div className="min-w-0 w-full"><div className="mb-2 flex items-center gap-2"><span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs text-primary">{r.title.split(' ').map(w=>w[0]).slice(0,2).join('')}</span><span className="truncate text-xs font-semibold">{r.title}</span>{x['unread']===true&&<span className="ml-auto size-2 rounded-full bg-primary"/>}</div><p className="truncate text-xs text-muted-foreground">{text(x['latest_message'],'No messages yet')}</p><div className="mt-3 flex justify-between gap-2 text-[10px] text-muted-foreground"><span>{text(x['channel'])}</span><time>{new Date(text(x['last_activity'],r.updated_at)).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</time></div><div className="mt-2 flex flex-wrap gap-1"><span className="status-badge">{r.status}</span>{x['human_attention']===true&&<span className="status-badge ai">Needs human</span>}</div><p className="mt-2 text-[10px] text-muted-foreground">{r.owner_name}</p></div></Button>;})}{!rows.length&&<p className="p-8 text-xs text-muted-foreground">No conversations match.</p>}</div></aside>
- {conversation?<><section className="flex min-w-0 flex-col"><header className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h2 className="text-sm font-semibold">{conversation.title}</h2><p className="mt-1 text-[10px] text-muted-foreground">{conversation.reference} · {text(d['channel'])} · {conversation.owner_name}</p></div><div className="flex flex-wrap gap-2"><span className="status-badge ai">{d['human_takeover']===true?'Switched to human · automation paused':'Automation not connected'}</span>{can('assign')&&<Button size="icon" variant="outline" aria-label="Assign conversation" title="Assign conversation" onClick={()=>onForm({module:'inbox',record:conversation})}><UserRound/></Button>}{can('edit')&&<Button size="sm" variant="outline" disabled={busy} onClick={()=>void mutate({human_takeover:d['human_takeover']!==true})}>{d['human_takeover']===true?<Play/>:<Pause/>}{d['human_takeover']===true?'Resume automation':'Take Over from AI'}</Button>}</div></header><div className="min-h-72 flex-1 space-y-5 overflow-y-auto p-5">{Array.isArray(d['messages'])?d['messages'].map((value,i)=>{const m=value&&typeof value==='object'?value as Record<string,unknown>:{};const outbound=m['direction']==='Outbound';return <div key={String(m['id']??i)} className={`flex ${outbound?'justify-end':'justify-start'}`}><article className={`max-w-[90%] rounded-md border px-4 py-3 sm:max-w-[80%] ${outbound?'bg-accent':'bg-card'}`}><p className="mb-2 text-[10px] font-semibold text-muted-foreground">{outbound?'Staff / outbound · Test sample':'Customer / inbound'}</p><p className="whitespace-pre-wrap break-words text-xs leading-6">{text(m['text'])}</p><time className="mt-3 block text-[9px] text-muted-foreground">{new Date(text(m['timestamp'],conversation.created_at)).toLocaleString('en-IN')}</time><p className="mt-1 text-[9px] text-muted-foreground">{text(m['delivery'],'Delivery status unavailable.')}</p>{Array.isArray(m['attachments'])&&<p className="mt-2 text-[10px]">Attachments require authorized channel access.</p>}</article></div>;}):<p className="text-xs text-muted-foreground">No provider messages received.</p>}{text(d['notes'],'')&&<div className="border-y border-dashed bg-muted px-4 py-3"><p className="mb-2 flex items-center gap-2 text-[10px] font-semibold text-muted-foreground"><StickyNote size={12}/>INTERNAL NOTE · NEVER SENT</p><p className="whitespace-pre-wrap text-xs">{text(d['notes'])}</p></div>}</div><footer className="space-y-3 border-t p-4"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[10px] font-semibold">Customer reply draft · {conversation.approval_state}</span><Button size="sm" variant="ghost" disabled={ai.busy} onClick={()=>{void ai.run(conversation.id,'draft','Prepare a customer reply draft for the latest conversation. Flag missing information and make no commercial commitments.').then(r=>{if(r)setDraft(r.text);});}}><Sparkles/>AI-suggested response</Button></div><textarea aria-label="Customer reply draft" className="form-input min-h-24" placeholder="Prepare a draft for review…" maxLength={20000} value={draft} onChange={e=>setDraft(e.target.value)}/><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy||!draft.trim()||!can('edit')} onClick={()=>void mutate({draft})}>Save draft</Button><Button size="sm" variant="outline" disabled={busy||!draft.trim()||!can('edit')} onClick={()=>void send(true)}><ShieldCheck/>Request approval</Button><Button size="sm" disabled={busy||!draft.trim()||!can('send')} onClick={()=>void send()}><Send/>Check & send</Button></div><div className="flex gap-2 border-t pt-3"><input aria-label="Internal note" className="form-input min-w-0" placeholder="Internal note — never a customer reply" value={note} maxLength={5000} onChange={e=>setNote(e.target.value)}/><Button size="icon" variant="outline" aria-label="Add internal note" disabled={!note.trim()||busy||!can('edit')} onClick={()=>{void mutate({notes:`${text(d['notes'],'')}\n${new Date().toISOString()} · ${note}`}).then(ok=>{if(ok)setNote('');});}}><StickyNote/></Button></div>{ai.error&&<p role="alert" className="text-xs text-destructive">{ai.error}</p>}{notice&&<p role="status" className="text-xs text-primary">{notice}</p>}</footer></section><aside className="border-t bg-muted/30 p-4 xl:border-t-0 xl:border-l"><h3 className="mb-4 text-xs font-semibold">Customer summary</h3>{customer&&<><div className="mb-5"><p className="text-sm font-semibold">{customer.title}</p><p className="mt-1 text-xs text-muted-foreground">{customer.company}</p><p className="mt-1 text-[10px] text-primary">{customer.reference}</p></div><dl className="space-y-4 text-xs">{[['Phone',detailsOf(customer)['phone']],['Email',detailsOf(customer)['email']],['Contact permission',detailsOf(customer)['contact_permission']]].map(([k,v])=><div key={String(k)}><dt className="text-[10px] text-muted-foreground">{String(k)}</dt><dd className="mt-1 break-words">{text(v)}</dd></div>)}</dl></>}<h4 className="mt-6 text-xs font-semibold">Related records</h4>{records.filter(r=>r.customer_key===conversation.customer_key&&['leads','pipeline'].includes(r.module)).map(r=><Button key={r.id} variant="link" className="mt-2 h-auto w-full justify-start whitespace-normal p-0 text-left text-[10px]" onClick={()=>onSales({module:r.module,record:r})}>{r.reference} · {r.title}<ArrowUpRight size={10}/></Button>)}<div className="mt-6 flex flex-col gap-2"><Button size="sm" variant="outline" onClick={()=>onSales({module:'tasks',...(customer?{customer}:{}),related:conversation})}><Plus/>Create task</Button><Button size="sm" variant="outline" onClick={()=>onForm({module:'support',customer,related:conversation})}><Plus/>Create support case</Button></div><p className="mt-5 text-[10px] text-muted-foreground">{test?'Synthetic timestamps and message history · no live provider activity':'Delivery status unavailable.'}</p></aside></>:<p className="p-10 text-sm text-muted-foreground">Select a conversation.</p>}
- </div>;
+import { useState } from "react";
+import {
+  MessageSquare,
+  Mail,
+  Phone,
+  Search,
+  Send,
+  Sparkles,
+  ShieldCheck,
+  UserRound,
+  Pause,
+  Play,
+  StickyNote,
+  Plus,
+  ArrowUpRight,
+} from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Button } from "@/components/ui/button";
+import { type CommandRecord } from "@/lib/command-model";
+import { detailsOf, text } from "@/lib/sales-model";
+import {
+  saveEngagement,
+  requestEngagementApproval,
+  checkCommunication,
+} from "@/lib/engagement.functions";
+import { type EngagementSeed } from "./engagement-form";
+import { type SalesFormSeed } from "./sales-form";
+import { useWorkspace } from "./workspace";
+import { toast } from "sonner";
+import { useEngagementAi } from "./use-engagement-ai";
+export function EngagementInbox({
+  records,
+  test,
+  q = "",
+  onForm,
+  onSales,
+  onRefresh,
+}: {
+  records: CommandRecord[];
+  test: boolean;
+  q?: string;
+  onForm: (s: EngagementSeed) => void;
+  onSales: (s: SalesFormSeed) => void;
+  onRefresh: () => Promise<void>;
+}) {
+  const { workspace } = useWorkspace();
+  const can = (a: string) =>
+    test || workspace?.permissions.some((p) => p.module === "inbox" && p.actions.includes(a));
+  const all = records.filter(
+    (r) =>
+      r.module === "inbox" &&
+      ["Website chat", "WhatsApp", "Email", "SMS replies"].includes(text(detailsOf(r)["channel"])),
+  );
+  const initialConversation = all.find((r) => r.reference === q) ?? all[0];
+  const [selected, setSelected] = useState(initialConversation?.id ?? "");
+  const [search, setSearch] = useState("");
+  const [channel, setChannel] = useState("All channels");
+  const [filter, setFilter] = useState("All");
+  const [draft, setDraft] = useState(
+    text(initialConversation ? detailsOf(initialConversation)["draft"] : "", ""),
+  );
+  const ai = useEngagementAi(test);
+  const [note, setNote] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = useServerFn(saveEngagement);
+  const request = useServerFn(requestEngagementApproval);
+  const check = useServerFn(checkCommunication);
+  const conversation = all.find((r) => r.id === selected);
+  const d = conversation ? detailsOf(conversation) : {};
+  const customer = records.find(
+    (r) => r.module === "customers" && r.customer_key === conversation?.customer_key,
+  );
+  const rows = all
+    .filter((r) => {
+      const x = detailsOf(r);
+      return (
+        [r.title, x["latest_message"], r.company]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.toLowerCase()) &&
+        (channel === "All channels" || x["channel"] === channel) &&
+        (filter === "All" ||
+          (filter === "Unread" && x["unread"] === true) ||
+          (filter === "Needs attention" && x["human_attention"] === true) ||
+          (filter === "Human" && x["human_takeover"] === true))
+      );
+    })
+    .sort((a, b) =>
+      text(detailsOf(b)["last_activity"], b.updated_at).localeCompare(
+        text(detailsOf(a)["last_activity"], a.updated_at),
+      ),
+    );
+  const mutate = async (patch: Record<string, unknown>) => {
+    if (!conversation) return;
+    if (test) {
+      setNotice("Test records are read-only. Sign in to save notes or switch automation.");
+      return false;
+    }
+    setBusy(true);
+    try {
+      await save({
+        data: {
+          id: conversation.id,
+          module: "inbox",
+          title: conversation.title,
+          customer_key: conversation.customer_key,
+          related_record_id: conversation.related_record_id,
+          assigned_to: conversation.assigned_to,
+          status: conversation.status,
+          details: patch,
+        },
+      });
+      await onRefresh();
+      setNotice("Record updated — nothing sent.");
+      return true;
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not update conversation.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const send = async (approval = false) => {
+    if (!conversation) return;
+    if (test) {
+      setNotice("Test activity — not sent to a customer.");
+      return;
+    }
+    if (draft !== text(d["draft"], "")) {
+      setNotice("Save the edited draft before requesting approval or sending.");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (approval) {
+        await request({ data: { id: conversation.id } });
+        await onRefresh();
+        setNotice("Approval requested — not yet sent.");
+      } else {
+        const result = await check({ data: { id: conversation.id, testContacts: false } });
+        setNotice(result.error);
+      }
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Unable to proceed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="grid min-h-[680px] overflow-hidden rounded-md border lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_230px]">
+      <aside className="border-b bg-muted/40 lg:border-r lg:border-b-0">
+        <div className="space-y-3 border-b p-4">
+          <label className="flex items-center gap-2">
+            <Search size={14} />
+            <input
+              aria-label="Search conversations"
+              className="min-w-0 flex-1 bg-transparent text-xs outline-none"
+              placeholder="Search conversations…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <select
+            className="filter-select w-full max-w-none"
+            aria-label="Inbox channel"
+            value={channel}
+            onChange={(e) => setChannel(e.target.value)}
+          >
+            {["All channels", "Website chat", "WhatsApp", "Email", "SMS replies"].map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <div className="flex flex-wrap gap-1">
+            {["All", "Unread", "Needs attention", "Human"].map((f) => (
+              <Button
+                key={f}
+                size="sm"
+                variant={filter === f ? "secondary" : "ghost"}
+                className="h-7 px-2 text-[10px]"
+                onClick={() => setFilter(f)}
+              >
+                {f}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="max-h-96 overflow-y-auto lg:max-h-[720px]">
+          {rows.map((r) => {
+            const x = detailsOf(r);
+            return (
+              <Button
+                key={r.id}
+                variant="ghost"
+                className={`h-auto w-full justify-start rounded-none border-b px-4 py-5 text-left ${selected === r.id ? "bg-accent" : ""}`}
+                onClick={() => {
+                  setSelected(r.id);
+                  setDraft(text(x["draft"], ""));
+                  setNotice("");
+                }}
+              >
+                <div className="min-w-0 w-full">
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs text-primary">
+                      {r.title
+                        .split(" ")
+                        .map((w) => w[0])
+                        .slice(0, 2)
+                        .join("")}
+                    </span>
+                    <span className="truncate text-xs font-semibold">{r.title}</span>
+                    {x["unread"] === true && (
+                      <span className="ml-auto size-2 rounded-full bg-primary" />
+                    )}
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {text(x["latest_message"], "No messages yet")}
+                  </p>
+                  <div className="mt-3 flex justify-between gap-2 text-[10px] text-muted-foreground">
+                    <span>{text(x["channel"])}</span>
+                    <time>
+                      {new Date(text(x["last_activity"], r.updated_at)).toLocaleTimeString(
+                        "en-IN",
+                        { hour: "2-digit", minute: "2-digit" },
+                      )}
+                    </time>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <span className="status-badge">{r.status}</span>
+                    {x["human_attention"] === true && (
+                      <span className="status-badge ai">Needs human</span>
+                    )}
+                  </div>
+                  <p className="mt-2 text-[10px] text-muted-foreground">{r.owner_name}</p>
+                </div>
+              </Button>
+            );
+          })}
+          {!rows.length && (
+            <p className="p-8 text-xs text-muted-foreground">No conversations match.</p>
+          )}
+        </div>
+      </aside>
+      {conversation ? (
+        <>
+          <section className="flex min-w-0 flex-col">
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+              <div>
+                <h2 className="text-sm font-semibold">{conversation.title}</h2>
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  {conversation.reference} · {text(d["channel"])} · {conversation.owner_name}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <span className="status-badge ai">
+                  {d["human_takeover"] === true
+                    ? "Switched to human · automation paused"
+                    : "Automation not connected"}
+                </span>
+                {can("assign") && (
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    aria-label="Assign conversation"
+                    title="Assign conversation"
+                    onClick={() => onForm({ module: "inbox", record: conversation })}
+                  >
+                    <UserRound />
+                  </Button>
+                )}
+                {can("edit") && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void mutate({ human_takeover: d["human_takeover"] !== true })}
+                  >
+                    {d["human_takeover"] === true ? <Play /> : <Pause />}
+                    {d["human_takeover"] === true ? "Resume automation" : "Take Over from AI"}
+                  </Button>
+                )}
+              </div>
+            </header>
+            <div className="min-h-72 flex-1 space-y-5 overflow-y-auto p-5">
+              {Array.isArray(d["messages"]) ? (
+                d["messages"].map((value, i) => {
+                  const m =
+                    value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+                  const outbound = m["direction"] === "Outbound";
+                  return (
+                    <div
+                      key={String(m["id"] ?? i)}
+                      className={`flex ${outbound ? "justify-end" : "justify-start"}`}
+                    >
+                      <article
+                        className={`max-w-[90%] rounded-md border px-4 py-3 sm:max-w-[80%] ${outbound ? "bg-accent" : "bg-card"}`}
+                      >
+                        <p className="mb-2 text-[10px] font-semibold text-muted-foreground">
+                          {outbound ? "Staff / outbound · Test sample" : "Customer / inbound"}
+                        </p>
+                        <p className="whitespace-pre-wrap break-words text-xs leading-6">
+                          {text(m["text"])}
+                        </p>
+                        <time className="mt-3 block text-[9px] text-muted-foreground">
+                          {new Date(text(m["timestamp"], conversation.created_at)).toLocaleString(
+                            "en-IN",
+                          )}
+                        </time>
+                        <p className="mt-1 text-[9px] text-muted-foreground">
+                          {text(m["delivery"], "Delivery status unavailable.")}
+                        </p>
+                        {Array.isArray(m["attachments"]) && (
+                          <p className="mt-2 text-[10px]">
+                            Attachments require authorized channel access.
+                          </p>
+                        )}
+                      </article>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-muted-foreground">No provider messages received.</p>
+              )}
+              {text(d["notes"], "") && (
+                <div className="border-y border-dashed bg-muted px-4 py-3">
+                  <p className="mb-2 flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                    <StickyNote size={12} />
+                    INTERNAL NOTE · NEVER SENT
+                  </p>
+                  <p className="whitespace-pre-wrap text-xs">{text(d["notes"])}</p>
+                </div>
+              )}
+            </div>
+            <footer className="space-y-3 border-t p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold">
+                  Customer reply draft · {conversation.approval_state}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={ai.busy}
+                  onClick={() => {
+                    void ai
+                      .run(
+                        conversation.id,
+                        "draft",
+                        "Prepare a customer reply draft for the latest conversation. Flag missing information and make no commercial commitments.",
+                      )
+                      .then((r) => {
+                        if (r) setDraft(r.text);
+                      });
+                  }}
+                >
+                  <Sparkles />
+                  AI-suggested response
+                </Button>
+              </div>
+              <textarea
+                aria-label="Customer reply draft"
+                className="form-input min-h-24"
+                placeholder="Prepare a draft for review…"
+                maxLength={20000}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || !draft.trim() || !can("edit")}
+                  onClick={() => void mutate({ draft })}
+                >
+                  Save draft
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || !draft.trim() || !can("edit")}
+                  onClick={() => void send(true)}
+                >
+                  <ShieldCheck />
+                  Request approval
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={busy || !draft.trim() || !can("send")}
+                  onClick={() => void send()}
+                >
+                  <Send />
+                  Check & send
+                </Button>
+              </div>
+              <div className="flex gap-2 border-t pt-3">
+                <input
+                  aria-label="Internal note"
+                  className="form-input min-w-0"
+                  placeholder="Internal note — never a customer reply"
+                  value={note}
+                  maxLength={5000}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+                <Button
+                  size="icon"
+                  variant="outline"
+                  aria-label="Add internal note"
+                  disabled={!note.trim() || busy || !can("edit")}
+                  onClick={() => {
+                    void mutate({
+                      notes: `${text(d["notes"], "")}\n${new Date().toISOString()} · ${note}`,
+                    }).then((ok) => {
+                      if (ok) setNote("");
+                    });
+                  }}
+                >
+                  <StickyNote />
+                </Button>
+              </div>
+              {ai.error && (
+                <p role="alert" className="text-xs text-destructive">
+                  {ai.error}
+                </p>
+              )}
+              {notice && (
+                <p role="status" className="text-xs text-primary">
+                  {notice}
+                </p>
+              )}
+            </footer>
+          </section>
+          <aside className="border-t bg-muted/30 p-4 xl:border-t-0 xl:border-l">
+            <h3 className="mb-4 text-xs font-semibold">Customer summary</h3>
+            {customer && (
+              <>
+                <div className="mb-5">
+                  <p className="text-sm font-semibold">{customer.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{customer.company}</p>
+                  <p className="mt-1 text-[10px] text-primary">{customer.reference}</p>
+                </div>
+                <dl className="space-y-4 text-xs">
+                  {[
+                    ["Phone", detailsOf(customer)["phone"]],
+                    ["Email", detailsOf(customer)["email"]],
+                    ["Contact permission", detailsOf(customer)["contact_permission"]],
+                  ].map(([k, v]) => (
+                    <div key={String(k)}>
+                      <dt className="text-[10px] text-muted-foreground">{String(k)}</dt>
+                      <dd className="mt-1 break-words">{text(v)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            )}
+            <h4 className="mt-6 text-xs font-semibold">Related records</h4>
+            {records
+              .filter(
+                (r) =>
+                  r.customer_key === conversation.customer_key &&
+                  ["leads", "pipeline"].includes(r.module),
+              )
+              .map((r) => (
+                <Button
+                  key={r.id}
+                  variant="link"
+                  className="mt-2 h-auto w-full justify-start whitespace-normal p-0 text-left text-[10px]"
+                  onClick={() => onSales({ module: r.module, record: r })}
+                >
+                  {r.reference} · {r.title}
+                  <ArrowUpRight size={10} />
+                </Button>
+              ))}
+            <div className="mt-6 flex flex-col gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  onSales({
+                    module: "tasks",
+                    ...(customer ? { customer } : {}),
+                    related: conversation,
+                  })
+                }
+              >
+                <Plus />
+                Create task
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onForm({ module: "support", customer, related: conversation })}
+              >
+                <Plus />
+                Create support case
+              </Button>
+            </div>
+            <p className="mt-5 text-[10px] text-muted-foreground">
+              {test
+                ? "Synthetic timestamps and message history · no live provider activity"
+                : "Delivery status unavailable."}
+            </p>
+          </aside>
+        </>
+      ) : (
+        <p className="p-10 text-sm text-muted-foreground">Select a conversation.</p>
+      )}
+    </div>
+  );
 }
