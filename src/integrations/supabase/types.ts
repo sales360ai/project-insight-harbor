@@ -76,6 +76,171 @@ export type Database = {
         }
         Relationships: []
       }
+      command_audit: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string
+          approval_reference: string | null
+          created_at: string
+          environment: string
+          error: string | null
+          id: string
+          is_demo: boolean
+          module: string
+          previous_values: Json | null
+          provider_reference: string | null
+          reason: string | null
+          record_id: string | null
+          reference: string | null
+          result: string
+          updated_at: string
+          updated_values: Json | null
+          version: number | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name: string
+          approval_reference?: string | null
+          created_at?: string
+          environment?: string
+          error?: string | null
+          id?: string
+          is_demo?: boolean
+          module: string
+          previous_values?: Json | null
+          provider_reference?: string | null
+          reason?: string | null
+          record_id?: string | null
+          reference?: string | null
+          result?: string
+          updated_at?: string
+          updated_values?: Json | null
+          version?: number | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string
+          approval_reference?: string | null
+          created_at?: string
+          environment?: string
+          error?: string | null
+          id?: string
+          is_demo?: boolean
+          module?: string
+          previous_values?: Json | null
+          provider_reference?: string | null
+          reason?: string | null
+          record_id?: string | null
+          reference?: string | null
+          result?: string
+          updated_at?: string
+          updated_values?: Json | null
+          version?: number | null
+        }
+        Relationships: []
+      }
+      command_config: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          module: string
+          payload: Json
+          reason: string | null
+          state: string
+          test_results: Json | null
+          title: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          module: string
+          payload?: Json
+          reason?: string | null
+          state?: string
+          test_results?: Json | null
+          title: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          module?: string
+          payload?: Json
+          reason?: string | null
+          state?: string
+          test_results?: Json | null
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      command_imports: {
+        Row: {
+          created_at: string
+          created_records: number
+          duplicate_rows: number
+          errors: Json
+          file_name: string
+          id: string
+          invalid_rows: number
+          source: string
+          status: string
+          total_rows: number
+          updated_at: string
+          updated_records: number
+          uploaded_by: string
+          valid_rows: number
+        }
+        Insert: {
+          created_at?: string
+          created_records?: number
+          duplicate_rows?: number
+          errors?: Json
+          file_name: string
+          id?: string
+          invalid_rows?: number
+          source: string
+          status?: string
+          total_rows?: number
+          updated_at?: string
+          updated_records?: number
+          uploaded_by: string
+          valid_rows?: number
+        }
+        Update: {
+          created_at?: string
+          created_records?: number
+          duplicate_rows?: number
+          errors?: Json
+          file_name?: string
+          id?: string
+          invalid_rows?: number
+          source?: string
+          status?: string
+          total_rows?: number
+          updated_at?: string
+          updated_records?: number
+          uploaded_by?: string
+          valid_rows?: number
+        }
+        Relationships: []
+      }
       command_invitations: {
         Row: {
           accepted_at: string | null
@@ -350,6 +515,10 @@ export type Database = {
         Args: { _action: string; _module: string }
         Returns: boolean
       }
+      command_import_contacts: {
+        Args: { _file: string; _rows: Json; _source: string }
+        Returns: string
+      }
       command_is_admin: { Args: never; Returns: boolean }
       command_login_check: { Args: { _key: string }; Returns: boolean }
       command_login_result: {
@@ -357,13 +526,29 @@ export type Database = {
         Returns: undefined
       }
       command_phase3_request: { Args: { _id: string }; Returns: string }
+      command_pipeline_stages: { Args: never; Returns: string[] }
+      command_publish_config: {
+        Args: { _id: string; _mapping?: Json }
+        Returns: undefined
+      }
       command_quote_action: {
         Args: { _action: string; _id: string }
         Returns: string
       }
+      command_redact: { Args: { _value: Json }; Returns: Json }
       command_scope: {
         Args: { _assigned: string; _team: string }
         Returns: boolean
+      }
+      command_staff_change: {
+        Args: {
+          _action: string
+          _id: string
+          _reason: string
+          _replacement?: string
+          _value: string
+        }
+        Returns: undefined
       }
     }
     Enums: {
