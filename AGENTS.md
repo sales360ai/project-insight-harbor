@@ -8,3 +8,8 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Use `src/components/command` for the shared operations shell and views, and `src/lib/command-model.ts` for browser-safe navigation and metric logic, so future phases extend the same foundation.
+- All staff reads and actions use authenticated TanStack server functions with Supabase RLS; public review pages read only explicitly synthetic Test rows, so private records never leak through the review experience.
+- Staff profiles and roles are separate tables; Super Admin permissions require AAL2, and record changes generate activity history through database triggers.
+- Provider delivery and WooCommerce commerce states are not editable staff statuses, preserving their external source of truth.
