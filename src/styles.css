@@ -191,3 +191,4 @@ button, input, select { font: inherit; }
  .data-table td[data-label]::before{content:attr(data-label);display:block;font-size:10px;color:var(--muted-foreground);margin-bottom:4px;}
  .report-filters{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+@media(max-width:767px){.command-topbar>div:first-of-type{max-width:none;min-width:0;}.command-topbar input::placeholder{font-size:11px;}.command-topbar button{flex-shrink:0;}.command-topbar>div:last-of-type{gap:2px;}.command-sidebar.open{transform:translateX(0)!important;}}
