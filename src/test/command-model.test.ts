@@ -1,0 +1,9 @@
+import { describe,it,expect } from 'vitest';
+import { summarize,isLinkExpired,securityDefaults,filterRecords,type CommandRecord } from '@/lib/command-model';
+const row=(patch:Partial<CommandRecord>):CommandRecord=>({id:'sample',reference:'ENQ-1',module:'leads',title:'Enquiry',customer_key:'customer-a',company:'Sample',owner_name:'Owner',assigned_to:null,team:'Sales',source:'Email',status:'New',approval_state:'Not required',execution_state:'Not started',delivery_state:'Delivery status unavailable.',amount:0,next_action:null,due_at:null,is_ai:false,is_demo:true,environment:'Test',created_at:'2026-10-26T00:00:00Z',updated_at:'2026-10-26T00:00:00Z',...patch});
+describe('Command Centre rules',()=>{
+ it('counts three enquiries from one customer as one unique lead',()=>{const result=summarize([row({reference:'1'}),row({reference:'2'}),row({reference:'3'})]);expect(result.enquiries).toBe(3);expect(result.uniqueLeads).toBe(1);});
+ it('expires invitation links after the default seven days',()=>{expect(securityDefaults.invitationDays).toBe(7);expect(isLinkExpired('2026-10-01T00:00:00Z',undefined,Date.parse('2026-10-08T00:00:01Z'))).toBe(true);expect(isLinkExpired('2026-10-01T00:00:00Z',undefined,Date.parse('2026-10-07T00:00:00Z'))).toBe(false);});
+ it('won opportunities contribute booked revenue without changing provider delivery',()=>{const record=row({module:'pipeline',status:'Won',amount:156000});expect(summarize([record]).booked).toBe(156000);expect(record.execution_state).toBe('Not started');expect(record.delivery_state).toBe('Delivery status unavailable.');});
+ it('reporting period filters actual records',()=>{const filtered=filterRecords([row({created_at:'2026-10-26T00:00:00Z'}),row({created_at:'2026-09-01T00:00:00Z'})],{period:'Last 7 days',owner:'All people',source:'All sources',status:'All statuses'},Date.parse('2026-10-26T12:00:00Z'));expect(filtered).toHaveLength(1);});
+});
