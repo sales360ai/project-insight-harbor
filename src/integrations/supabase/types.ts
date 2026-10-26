@@ -332,6 +332,7 @@ export type Database = {
         Args: { _key: string; _success: boolean }
         Returns: undefined
       }
+      command_phase3_request: { Args: { _id: string }; Returns: string }
       command_quote_action: {
         Args: { _action: string; _id: string }
         Returns: string
