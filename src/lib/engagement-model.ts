@@ -181,6 +181,7 @@ export function eligibility(
   channel: string,
   now = Date.now(),
   prePurchase = false,
+  rules: {frequencyHours?:number;maxContacts?:number} = {},
 ) {
   const d = detailsOf(customer);
   const reasons: string[] = [];
@@ -202,9 +203,13 @@ export function eligibility(
   )
     reasons.push("Human takeover — automation paused");
   const last = Date.parse(text(d["last_contact_sent_at"], ""));
-  const hours = Number(d["frequency_hours"] ?? 48);
+  const hours = Number(rules.frequencyHours ?? d["frequency_hours"] ?? 48);
   if (Number.isFinite(last) && now - last < hours * 3600000)
     reasons.push(`Frequency limit: ${hours} hours`);
+  if (rules.maxContacts !== undefined) {
+    const confirmed=records.filter(r=>r.module==="inbox"&&r.customer_key===customer.customer_key).flatMap(r=>Array.isArray(detailsOf(r)["messages"])?detailsOf(r)["messages"] as unknown[]:[]).filter(m=>{if(!m||typeof m!=="object")return false;const x=m as Record<string,unknown>;return x["direction"]==="Outbound"&&["Sent","Delivered","Read"].includes(String(x["delivery"]))&&now-Date.parse(String(x["timestamp"]))<86400000;}).length;
+    if(confirmed>=rules.maxContacts)reasons.push("Published daily contact-frequency limit reached");
+  }
   if (
     prePurchase &&
     records.some(
