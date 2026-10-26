@@ -51,19 +51,13 @@ export function EngagementInbox({
       r.module === "inbox" &&
       ["Website chat", "WhatsApp", "Email", "SMS replies"].includes(text(detailsOf(r)["channel"])),
   );
-  const [selected, setSelected] = useState(
-    all.find((r) => r.reference === q)?.id ?? all[0]?.id ?? "",
-  );
+  const initialConversation = all.find((r) => r.reference === q) ?? all[0];
+  const [selected, setSelected] = useState(initialConversation?.id ?? "");
   const [search, setSearch] = useState("");
   const [channel, setChannel] = useState("All channels");
   const [filter, setFilter] = useState("All");
   const [draft, setDraft] = useState(
-    text(
-      (all.find((r) => r.reference === q) ?? all[0])
-        ? detailsOf(all.find((r) => r.reference === q) ?? all[0])["draft"]
-        : "",
-      "",
-    ),
+    text(initialConversation ? detailsOf(initialConversation)["draft"] : "", ""),
   );
   const ai = useEngagementAi(test);
   const [note, setNote] = useState("");
