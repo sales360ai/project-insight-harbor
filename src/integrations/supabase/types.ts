@@ -314,6 +314,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      command_assignable_staff: {
+        Args: never
+        Returns: {
+          full_name: string
+          id: string
+          team: string
+        }[]
+      }
       command_can: {
         Args: { _action: string; _module: string }
         Returns: boolean
@@ -323,6 +331,10 @@ export type Database = {
       command_login_result: {
         Args: { _key: string; _success: boolean }
         Returns: undefined
+      }
+      command_quote_action: {
+        Args: { _action: string; _id: string }
+        Returns: string
       }
       command_scope: {
         Args: { _assigned: string; _team: string }
