@@ -136,6 +136,7 @@ export type Database = {
           created_at: string
           customer_key: string | null
           delivery_state: string
+          details: Json
           due_at: string | null
           environment: string
           execution_state: string
@@ -146,7 +147,9 @@ export type Database = {
           next_action: string | null
           owner_name: string
           reference: string
+          related_record_id: string | null
           source: string
+          stage_changed_at: string
           status: string
           team: string
           title: string
@@ -160,6 +163,7 @@ export type Database = {
           created_at?: string
           customer_key?: string | null
           delivery_state?: string
+          details?: Json
           due_at?: string | null
           environment?: string
           execution_state?: string
@@ -170,7 +174,9 @@ export type Database = {
           next_action?: string | null
           owner_name?: string
           reference: string
+          related_record_id?: string | null
           source?: string
+          stage_changed_at?: string
           status?: string
           team?: string
           title: string
@@ -184,6 +190,7 @@ export type Database = {
           created_at?: string
           customer_key?: string | null
           delivery_state?: string
+          details?: Json
           due_at?: string | null
           environment?: string
           execution_state?: string
@@ -194,13 +201,23 @@ export type Database = {
           next_action?: string | null
           owner_name?: string
           reference?: string
+          related_record_id?: string | null
           source?: string
+          stage_changed_at?: string
           status?: string
           team?: string
           title?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "command_records_related_record_id_fkey"
+            columns: ["related_record_id"]
+            isOneToOne: false
+            referencedRelation: "command_records"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       command_settings: {
         Row: {
