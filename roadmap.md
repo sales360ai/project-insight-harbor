@@ -21,3 +21,15 @@
 - [x] Business-rule tests and sample-page browser verification
 - [ ] Authenticated end-to-end writes (external Supabase session is unavailable)
 - [ ] Live AI drafting, messaging, calendar availability and WooCommerce refresh (services not connected)
+
+# Phase 3
+- [ ] Cross-linked Supabase sample conversations, messages, campaigns, templates, calls, support, retention, AI roles and knowledge
+- [ ] Unified inbox with distinct internal notes, draft/approval flow and human takeover
+- [ ] Guided campaigns, segments and shared retention eligibility
+- [ ] Versioned templates and independent provider approval
+- [ ] Calls, read-only Sales Mentor and admin readiness checklist
+- [ ] Support cases, resolution and commercial approval routing
+- [ ] Eight inspectable AI roles with approved version lifecycle
+- [ ] Guided knowledge submission, private uploads, review and publication gates
+- [ ] Business-rule tests and desktop/mobile browser checks
+- [ ] Live AI/provider calls and authenticated writes (requires connected services and a staff session)
