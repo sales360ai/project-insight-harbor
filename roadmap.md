@@ -36,3 +36,16 @@
 - [ ] Authenticated record writes/uploads/AI checks (external Supabase staff session unavailable)
 - [ ] Live messaging delivery, voice calls, recording access and campaign execution (providers not connected)
 - [ ] Automatic PDF/Word/image/audio/video extraction (processing service not connected; manual reviewed text supported)
+
+# Phase 4
+- [ ] Revenue risks and recommendations with evidence and audited actions
+- [ ] Nine filtered reports, Excel/PDF exports and metric dictionary
+- [ ] Fourteen truthful integration cards, email/SMS settings and health
+- [ ] Business settings and versioned sales-rule review/test/approval/publication
+- [ ] Editable pipeline stages with safe record migration and history
+- [ ] Staff access changes, revocation and open-work reassignment
+- [ ] Guided import, explicit unknown consent and duplicate review
+- [ ] Immutable redacted audit history and scoped notifications
+- [ ] Mobile, long-list performance, subtle motion and exact empty states
+- [ ] Rule tests and desktop/mobile verification
+- [ ] Authenticated end-to-end verification (external Supabase session unavailable)
