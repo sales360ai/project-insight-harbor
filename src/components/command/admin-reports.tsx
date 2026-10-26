@@ -31,7 +31,7 @@ export function ReportsView({
   const [busy, setBusy] = useState(false);
   const auditExport = useServerFn(logSensitiveExport);
   const rows = useMemo(() => reportRows(records, filters), [records, filters]);
-  const metrics = useMemo(() => buildMetrics(rows,stalledDays), [rows,stalledDays]);
+  const metrics = useMemo(() => buildMetrics(rows, stalledDays), [rows, stalledDays]);
   const shown = dictionary ? metrics : metrics.filter((m) => m.category === category);
   const refreshed = rows
     .map((r) => r.updated_at)

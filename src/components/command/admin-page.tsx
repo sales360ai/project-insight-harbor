@@ -118,7 +118,12 @@ export function AdminPage({
       ) : (
         <>
           {module === "reports" && (
-            <ReportsView records={records} test={test} dictionary={dictionary} stalledDays={Number(ruleData["stalled_days"]??14)}/>
+            <ReportsView
+              records={records}
+              test={test}
+              dictionary={dictionary}
+              stalledDays={Number(ruleData["stalled_days"] ?? 14)}
+            />
           )}{" "}
           {module === "revenue" && (
             <>
