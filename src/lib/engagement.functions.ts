@@ -194,6 +194,8 @@ export const checkCommunication = createServerFn({ method: "POST" })
           text(d["pipeline_stage"], ""),
           text(d["customer_source"], ""),
         );
+    const {data:config}=await context.supabase.from("command_config").select("payload").eq("module","sales-rules").eq("state","Published").order("updated_at",{ascending:false}).limit(1).maybeSingle();
+    const rules=config?.payload&&typeof config.payload==="object"&&!Array.isArray(config.payload)?config.payload:{};
     const outcomes = customers.map((c) => ({
       reference: c.reference,
       ...eligibility(
@@ -202,6 +204,7 @@ export const checkCommunication = createServerFn({ method: "POST" })
         channel,
         Date.now(),
         r.module === "inbox" || text(d["purpose"]).includes("Qualified"),
+        {maxContacts:Number(rules["frequency_limit"]??3)},
       ),
       ...personalize(text(d["content"] ?? d["draft"], ""), {
         name: c.title,

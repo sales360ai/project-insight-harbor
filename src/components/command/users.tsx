@@ -1,14 +1,378 @@
-import {useState} from 'react';
-import {useQuery} from '@tanstack/react-query';
-import {useServerFn} from '@tanstack/react-start';
-import {CommandShell} from './shell';
-import {useWorkspace} from './workspace';
-import {Button} from '@/components/ui/button';
-import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
-import {getStaff,inviteStaff} from '@/lib/command.functions';
-import {getStaffDirectory,staffAccessAction} from '@/lib/admin.functions';
-import {roles,moduleNames} from '@/lib/command-model';
-import {UserPlus,ShieldCheck,Check,Minus} from 'lucide-react';
-import {toast} from 'sonner';
-import {Field,Tabs} from './admin-common';
-export function UsersPage(){const {workspace}=useWorkspace();const can=workspace?.permissions.some(p=>p.module==='users'&&p.actions.includes('configure'));const [tab,setTab]=useState('Staff');const [open,setOpen]=useState(false);const [email,setEmail]=useState('');const [name,setName]=useState('');const [role,setRole]=useState<typeof roles[number]>('Sales/Operations User');const [busy,setBusy]=useState(false);const [change,setChange]=useState<{id:string;name:string;action:'role'|'scope'|'deactivate'|'revoke_invitation'}|null>(null);const [value,setValue]=useState('');const [reason,setReason]=useState('');const [replacement,setReplacement]=useState('');const read=useServerFn(getStaff),directory=useServerFn(getStaffDirectory),inviteFn=useServerFn(inviteStaff),access=useServerFn(staffAccessAction);const {data,refetch}=useQuery({queryKey:['staff'],queryFn:()=>read(),enabled:!!can});const {data:users=[]}=useQuery({queryKey:['staff-directory'],queryFn:()=>directory(),enabled:!!can});const invite=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{await inviteFn({data:{email,full_name:name,role,origin:window.location.origin}});setOpen(false);toast.success('Invitation sent.');await refetch();}catch(e){toast.error(e instanceof Error?e.message:'Could not send invitation.');}finally{setBusy(false);}};const execute=async()=>{if(!change)return;setBusy(true);try{await access({data:{id:change.id,action:change.action,value,reason,replacement:replacement||null}});await refetch();setChange(null);toast.success('Access change recorded in Audit History.');}catch(e){toast.error(e instanceof Error?e.message:'Could not change access.');}finally{setBusy(false);}};const choose=(id:string,n:string,a:NonNullable<typeof change>['action'])=>{setChange({id,name:n,action:a});setReason('');setReplacement('');setValue(a==='role'?'Sales/Operations User':a==='scope'?'self':'');};return <CommandShell test={!workspace} records={workspace?.records??[]}><div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4"><h1 className="command-title">Users & permissions<span className="text-primary">.</span></h1>{can&&<Button onClick={()=>setOpen(true)}><UserPlus/>Invite staff</Button>}</div>{!can?<div className="border-y py-16 text-center text-sm text-muted-foreground">You do not have permission to view this record.</div>:<><Tabs tabs={['Staff','Invitations','Permission matrix']} active={tab} onChange={setTab}/><div className="overflow-auto">{tab==='Staff'?<table className="data-table"><thead><tr>{['Name / email','Role / scope','Invitation','Status','Last login','2FA','Actions'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{data?.profiles.map(p=>{const r=data.roles.find(r=>r.user_id===p.id),u=users.find(u=>u.id===p.id);return <tr key={p.id}><td data-label="Name / email"><strong>{p.full_name}</strong><p className="mt-1 text-muted-foreground">{u?.email??'Not available'}</p></td><td data-label="Role / scope">{r?.role} · {r?.scope}</td><td data-label="Invitation">{data.invitations.find(i=>i.email===u?.email)?.accepted_at?'Accepted':'Not available'}</td><td data-label="Status">{p.active?'Active':'Inactive'}</td><td data-label="Last login">{u?.last_login?new Date(u.last_login).toLocaleString('en-IN'):'Not available'}</td><td data-label="2FA">{u?.two_factor?'Verified':'Not verified'}</td><td><div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={()=>choose(p.id,p.full_name,'role')}>Change role</Button><Button variant="outline" size="sm" onClick={()=>choose(p.id,p.full_name,'scope')}>Access scope</Button><Button variant="outline" size="sm" disabled={!p.active||p.id===workspace?.profile.id} onClick={()=>choose(p.id,p.full_name,'deactivate')}>Reassign & end access</Button></div></td></tr>;})}</tbody></table>:tab==='Invitations'?<table className="data-table"><thead><tr>{['Staff','Work email','Role','Expires','Status','Action'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{data?.invitations.map(i=><tr key={i.id}><td>{i.full_name}</td><td>{i.email}</td><td>{i.role}</td><td>{new Date(i.expires_at).toLocaleDateString()}</td><td>{i.accepted_at?'Accepted':new Date(i.expires_at)<new Date()?'Expired':'Pending'}</td><td><Button variant="outline" size="sm" disabled={!!i.accepted_at||new Date(i.expires_at)<new Date()} onClick={()=>choose(i.id,i.full_name,'revoke_invitation')}>Revoke invitation</Button></td></tr>)}</tbody></table>:<table className="data-table"><thead><tr><th>Role / module</th>{['view','create','edit','assign','send','approve','export','configure'].map(a=><th key={a}>{a}</th>)}</tr></thead><tbody>{data?.permissions.map(p=><tr key={p.id}><td>{p.role}<p className="mt-1">{moduleNames[p.module]}</p></td>{['view','create','edit','assign','send','approve','export','configure'].map(a=><td data-label={a} key={a}>{p.actions.includes(a)?<Check size={14} className="text-primary"/>:<Minus size={12}/>}</td>)}</tr>)}</tbody></table>}</div><p className="mt-5 flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck size={14}/>Super Admin requires two-step verification. Historical work is never deleted on deactivation.</p></>}<Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogTitle>Invite staff</DialogTitle><DialogDescription>Invitation links expire after the configured invitation period.</DialogDescription><form onSubmit={invite} className="space-y-4"><Field label="Full name" value={name} onChange={setName}/><Field label="Work email" type="email" value={email} onChange={setEmail}/><label className="block text-xs">Role<select className="form-input mt-2" value={role} onChange={e=>setRole(e.target.value as typeof role)}>{roles.map(r=><option key={r}>{r}</option>)}</select></label><Button type="submit" disabled={busy||!name||!email}><UserPlus/>Send invitation</Button></form></DialogContent></Dialog><Dialog open={!!change} onOpenChange={o=>{if(!o)setChange(null);}}><DialogContent><DialogTitle>{change?.name} · Access change</DialogTitle><DialogDescription>Changes require a reason and are recorded in Audit History.</DialogDescription>{change?.action==='role'&&<select className="form-input" aria-label="New staff role" value={value} onChange={e=>setValue(e.target.value)}>{roles.map(r=><option key={r}>{r}</option>)}</select>}{change?.action==='scope'&&<select className="form-input" aria-label="Record access scope" value={value} onChange={e=>setValue(e.target.value)}><option value="self">Own records</option><option value="team">Team records</option></select>}{change?.action==='deactivate'&&<><label className="text-xs">Reassign open work to<select className="form-input mt-2" value={replacement} onChange={e=>setReplacement(e.target.value)}><option value="">Select active staff member</option>{data?.profiles.filter(p=>p.active&&p.id!==change.id).map(p=><option value={p.id} key={p.id}>{p.full_name}</option>)}</select></label><p className="text-xs text-muted-foreground">Existing access ends through active-account permission checks. Historical work and audit trails stay intact.</p></>}<Field label="Reason" type="textarea" value={reason} onChange={setReason}/><Button disabled={busy||reason.trim().length<3} onClick={()=>void execute()}>Confirm access change</Button></DialogContent></Dialog></CommandShell>;}
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { CommandShell } from "./shell";
+import { useWorkspace } from "./workspace";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { getStaff, inviteStaff } from "@/lib/command.functions";
+import { getStaffDirectory, staffAccessAction } from "@/lib/admin.functions";
+import { roles, moduleNames } from "@/lib/command-model";
+import { UserPlus, ShieldCheck, Check, Minus } from "lucide-react";
+import { toast } from "sonner";
+import { Field, Tabs } from "./admin-common";
+export function UsersPage() {
+  const { workspace } = useWorkspace();
+  const can = workspace?.permissions.some(
+    (p) => p.module === "users" && p.actions.includes("configure"),
+  );
+  const [tab, setTab] = useState("Staff");
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [role, setRole] = useState<(typeof roles)[number]>("Sales/Operations User");
+  const [busy, setBusy] = useState(false);
+  const [change, setChange] = useState<{
+    id: string;
+    name: string;
+    action: "role" | "scope" | "deactivate" | "revoke_invitation";
+  } | null>(null);
+  const [value, setValue] = useState("");
+  const [reason, setReason] = useState("");
+  const [replacement, setReplacement] = useState("");
+  const read = useServerFn(getStaff),
+    directory = useServerFn(getStaffDirectory),
+    inviteFn = useServerFn(inviteStaff),
+    access = useServerFn(staffAccessAction);
+  const { data, refetch } = useQuery({
+    queryKey: ["staff"],
+    queryFn: () => read(),
+    enabled: !!can,
+  });
+  const { data: users = [] } = useQuery({
+    queryKey: ["staff-directory"],
+    queryFn: () => directory(),
+    enabled: !!can,
+  });
+  const invite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await inviteFn({ data: { email, full_name: name, role, origin: window.location.origin } });
+      setOpen(false);
+      toast.success("Invitation sent.");
+      await refetch();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not send invitation.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const execute = async () => {
+    if (!change) return;
+    setBusy(true);
+    try {
+      await access({
+        data: {
+          id: change.id,
+          action: change.action,
+          value,
+          reason,
+          replacement: replacement || null,
+        },
+      });
+      await refetch();
+      setChange(null);
+      toast.success("Access change recorded in Audit History.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not change access.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const choose = (id: string, n: string, a: NonNullable<typeof change>["action"]) => {
+    setChange({ id, name: n, action: a });
+    setReason("");
+    setReplacement("");
+    setValue(a === "role" ? "Sales/Operations User" : a === "scope" ? "self" : "");
+  };
+  return (
+    <CommandShell test={!workspace} records={workspace?.records ?? []}>
+      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+        <h1 className="command-title">
+          Users & permissions<span className="text-primary">.</span>
+        </h1>
+        {can && (
+          <Button onClick={() => setOpen(true)}>
+            <UserPlus />
+            Invite staff
+          </Button>
+        )}
+      </div>
+      {!can ? (
+        <div className="border-y py-16 text-center text-sm text-muted-foreground">
+          You do not have permission to view this record.
+        </div>
+      ) : (
+        <>
+          <Tabs
+            tabs={["Staff", "Invitations", "Permission matrix"]}
+            active={tab}
+            onChange={setTab}
+          />
+          <div className="overflow-auto">
+            {tab === "Staff" ? (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    {[
+                      "Name / email",
+                      "Role / scope",
+                      "Invitation",
+                      "Status",
+                      "Last login",
+                      "2FA",
+                      "Actions",
+                    ].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data?.profiles.map((p) => {
+                    const r = data.roles.find((r) => r.user_id === p.id),
+                      u = users.find((u) => u.id === p.id);
+                    return (
+                      <tr key={p.id}>
+                        <td data-label="Name / email">
+                          <strong>{p.full_name}</strong>
+                          <p className="mt-1 text-muted-foreground">
+                            {u?.email ?? "Not available"}
+                          </p>
+                        </td>
+                        <td data-label="Role / scope">
+                          {r?.role} · {r?.scope}
+                        </td>
+                        <td data-label="Invitation">
+                          {data.invitations.find((i) => i.email === u?.email)?.accepted_at
+                            ? "Accepted"
+                            : "Not available"}
+                        </td>
+                        <td data-label="Status">{p.active ? "Active" : "Inactive"}</td>
+                        <td data-label="Last login">
+                          {u?.last_login
+                            ? new Date(u.last_login).toLocaleString("en-IN")
+                            : "Not available"}
+                        </td>
+                        <td data-label="2FA">{u?.two_factor ? "Verified" : "Not verified"}</td>
+                        <td>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => choose(p.id, p.full_name, "role")}
+                            >
+                              Change role
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => choose(p.id, p.full_name, "scope")}
+                            >
+                              Access scope
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={!p.active || p.id === workspace?.profile.id}
+                              onClick={() => choose(p.id, p.full_name, "deactivate")}
+                            >
+                              Reassign & end access
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : tab === "Invitations" ? (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    {["Staff", "Work email", "Role", "Expires", "Status", "Action"].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data?.invitations.map((i) => (
+                    <tr key={i.id}>
+                      <td>{i.full_name}</td>
+                      <td>{i.email}</td>
+                      <td>{i.role}</td>
+                      <td>{new Date(i.expires_at).toLocaleDateString()}</td>
+                      <td>
+                        {i.accepted_at
+                          ? "Accepted"
+                          : new Date(i.expires_at) < new Date()
+                            ? "Expired"
+                            : "Pending"}
+                      </td>
+                      <td>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!!i.accepted_at || new Date(i.expires_at) < new Date()}
+                          onClick={() => choose(i.id, i.full_name, "revoke_invitation")}
+                        >
+                          Revoke invitation
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Role / module</th>
+                    {[
+                      "view",
+                      "create",
+                      "edit",
+                      "assign",
+                      "send",
+                      "approve",
+                      "export",
+                      "configure",
+                    ].map((a) => (
+                      <th key={a}>{a}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data?.permissions.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        {p.role}
+                        <p className="mt-1">{moduleNames[p.module]}</p>
+                      </td>
+                      {[
+                        "view",
+                        "create",
+                        "edit",
+                        "assign",
+                        "send",
+                        "approve",
+                        "export",
+                        "configure",
+                      ].map((a) => (
+                        <td data-label={a} key={a}>
+                          {p.actions.includes(a) ? (
+                            <Check size={14} className="text-primary" />
+                          ) : (
+                            <Minus size={12} />
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          <p className="mt-5 flex items-center gap-2 text-xs text-muted-foreground">
+            <ShieldCheck size={14} />
+            Super Admin requires two-step verification. Historical work is never deleted on
+            deactivation.
+          </p>
+        </>
+      )}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogTitle>Invite staff</DialogTitle>
+          <DialogDescription>
+            Invitation links expire after the configured invitation period.
+          </DialogDescription>
+          <form onSubmit={invite} className="space-y-4">
+            <Field label="Full name" value={name} onChange={setName} />
+            <Field label="Work email" type="email" value={email} onChange={setEmail} />
+            <label className="block text-xs">
+              Role
+              <select
+                className="form-input mt-2"
+                value={role}
+                onChange={(e) => setRole(e.target.value as typeof role)}
+              >
+                {roles.map((r) => (
+                  <option key={r}>{r}</option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" disabled={busy || !name || !email}>
+              <UserPlus />
+              Send invitation
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!change}
+        onOpenChange={(o) => {
+          if (!o) setChange(null);
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>{change?.name} · Access change</DialogTitle>
+          <DialogDescription>
+            Changes require a reason and are recorded in Audit History.
+          </DialogDescription>
+          {change?.action === "role" && (
+            <select
+              className="form-input"
+              aria-label="New staff role"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            >
+              {roles.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          )}
+          {change?.action === "scope" && (
+            <select
+              className="form-input"
+              aria-label="Record access scope"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            >
+              <option value="self">Own records</option>
+              <option value="team">Team records</option>
+            </select>
+          )}
+          {change?.action === "deactivate" && (
+            <>
+              <label className="text-xs">
+                Reassign open work to
+                <select
+                  className="form-input mt-2"
+                  value={replacement}
+                  onChange={(e) => setReplacement(e.target.value)}
+                >
+                  <option value="">Select active staff member</option>
+                  {data?.profiles
+                    .filter((p) => p.active && p.id !== change.id)
+                    .map((p) => (
+                      <option value={p.id} key={p.id}>
+                        {p.full_name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Existing access ends through active-account permission checks. Historical work and
+                audit trails stay intact.
+              </p>
+            </>
+          )}
+          <Field label="Reason" type="textarea" value={reason} onChange={setReason} />
+          <Button disabled={busy || reason.trim().length < 3} onClick={() => void execute()}>
+            Confirm access change
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </CommandShell>
+  );
+}
