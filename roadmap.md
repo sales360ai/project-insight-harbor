@@ -23,13 +23,16 @@
 - [ ] Live AI drafting, messaging, calendar availability and WooCommerce refresh (services not connected)
 
 # Phase 3
-- [ ] Cross-linked Supabase sample conversations, messages, campaigns, templates, calls, support, retention, AI roles and knowledge
-- [ ] Unified inbox with distinct internal notes, draft/approval flow and human takeover
-- [ ] Guided campaigns, segments and shared retention eligibility
-- [ ] Versioned templates and independent provider approval
-- [ ] Calls, read-only Sales Mentor and admin readiness checklist
-- [ ] Support cases, resolution and commercial approval routing
-- [ ] Eight inspectable AI roles with approved version lifecycle
-- [ ] Guided knowledge submission, private uploads, review and publication gates
-- [ ] Business-rule tests and desktop/mobile browser checks
-- [ ] Live AI/provider calls and authenticated writes (requires connected services and a staff session)
+- [x] Cross-linked Supabase sample conversations, messages, campaigns, templates, calls, support, retention, AI roles and knowledge
+- [x] Unified inbox with distinct internal notes, draft/approval flow and human takeover
+- [x] Guided campaigns, segments and shared retention eligibility
+- [x] Versioned templates and independent provider approval
+- [x] Calls, read-only Sales Mentor and admin readiness checklist
+- [x] Support cases, resolution and commercial approval routing
+- [x] Eight inspectable AI roles with approved version lifecycle
+- [x] Guided knowledge submission, private uploads, review and publication gates
+- [x] Business-rule tests and desktop/mobile browser checks
+- [x] Live AI helper test with synthetic qualification evidence
+- [ ] Authenticated record writes/uploads/AI checks (external Supabase staff session unavailable)
+- [ ] Live messaging delivery, voice calls, recording access and campaign execution (providers not connected)
+- [ ] Automatic PDF/Word/image/audio/video extraction (processing service not connected; manual reviewed text supported)
