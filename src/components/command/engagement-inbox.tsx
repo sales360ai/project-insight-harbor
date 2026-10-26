@@ -251,13 +251,13 @@ export function EngagementInbox({
               <div>
                 <h2 className="text-sm font-semibold">{conversation.title}</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {conversation.reference} · {text(d["channel"])} · {conversation.owner_name}
+                  {conversation.reference}, {text(d["channel"])}, {conversation.owner_name}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <span className="status-badge ai">
                   {d["human_takeover"] === true
-                    ? "Switched to human · automation paused"
+                    ? "Switched to human, automation paused"
                     : "Automation not connected"}
                 </span>
                 {can("assign") && (
@@ -299,7 +299,7 @@ export function EngagementInbox({
                         className={`max-w-[90%] rounded-md border px-4 py-3 sm:max-w-[80%] ${outbound ? "bg-accent" : "bg-card"}`}
                       >
                         <p className="mb-2 text-xs font-semibold text-muted-foreground">
-                          {outbound ? "Staff / outbound · Test sample" : "Customer / inbound"}
+                          {outbound ? "Staff / outbound, Test sample" : "Customer / inbound"}
                         </p>
                         <p className="whitespace-pre-wrap break-words text-xs leading-6">
                           {text(m["text"])}
@@ -328,7 +328,7 @@ export function EngagementInbox({
                 <div className="border-y border-dashed bg-muted px-4 py-3">
                   <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                     <StickyNote size={12} />
-                    INTERNAL NOTE · NEVER SENT
+                    INTERNAL NOTE, NEVER SENT
                   </p>
                   <p className="whitespace-pre-wrap text-xs">{text(d["notes"])}</p>
                 </div>
@@ -337,7 +337,7 @@ export function EngagementInbox({
             <footer className="space-y-3 border-t p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold">
-                  Customer reply draft · {conversation.approval_state}
+                  Customer reply draft, {conversation.approval_state}
                 </span>
                 <Button
                   size="sm"
@@ -410,7 +410,7 @@ export function EngagementInbox({
                   disabled={!note.trim() || busy || !can("edit")}
                   onClick={() => {
                     void mutate({
-                      notes: `${text(d["notes"], "")}\n${new Date().toISOString()} · ${note}`,
+                      notes: `${text(d["notes"], "")}\n${new Date().toISOString()}, ${note}`,
                     }).then((ok) => {
                       if (ok) setNote("");
                     });
@@ -468,7 +468,7 @@ export function EngagementInbox({
                   className="mt-2 h-auto w-full justify-start whitespace-normal p-0 text-left text-xs"
                   onClick={() => onSales({ module: r.module, record: r })}
                 >
-                  {r.reference} · {r.title}
+                  {r.reference}, {r.title}
                   <ArrowUpRight size={10} />
                 </Button>
               ))}
@@ -498,7 +498,7 @@ export function EngagementInbox({
             </div>
             <p className="mt-5 text-xs text-muted-foreground">
               {test
-                ? "Synthetic timestamps and message history · no live provider activity"
+                ? "Synthetic timestamps and message history, no live provider activity"
                 : "Delivery status unavailable."}
             </p>
           </aside>

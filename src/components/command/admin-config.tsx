@@ -213,7 +213,7 @@ export function ConfigurationView({
           )}
           {tab === "Website & touchpoints" && (
             <p className="mt-4 text-xs text-muted-foreground">
-              Integration not connected. · Connection test pending
+              Integration not connected., Connection test pending
             </p>
           )}
           {tab !== "Versions" && (
@@ -240,7 +240,7 @@ export function ConfigurationView({
                   className="h-auto p-0 text-xs"
                   onClick={() => setSelected(c)}
                 >
-                  Version {c.version} · {c.state}
+                  Version {c.version}, {c.state}
                 </Button>
                 <p className="mt-2 text-xs text-muted-foreground">
                   {c.reason ?? "Initial configuration"} ·{" "}

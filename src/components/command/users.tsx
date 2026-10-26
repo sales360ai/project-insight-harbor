@@ -141,7 +141,7 @@ export function UsersPage() {
                           </p>
                         </td>
                         <td data-label="Role / scope">
-                          {r?.role} · {r?.scope}
+                          {r?.role}, {r?.scope}
                         </td>
                         <td data-label="Invitation">
                           {data.invitations.find((i) => i.email === u?.email)?.accepted_at
@@ -315,7 +315,7 @@ export function UsersPage() {
         }}
       >
         <DialogContent>
-          <DialogTitle>{change?.name} · Access change</DialogTitle>
+          <DialogTitle>{change?.name}, Access change</DialogTitle>
           <DialogDescription>
             Changes require a reason and are recorded in Audit History.
           </DialogDescription>

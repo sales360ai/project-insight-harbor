@@ -109,7 +109,7 @@ export function EngagementPage({
       icon: ShieldCheck,
     },
     {
-      label: module === "inbox" ? "Human attention" : "Approved · not executed",
+      label: module === "inbox" ? "Human attention" : "Approved, not executed",
       value: base.filter((r) =>
         module === "inbox"
           ? detailsOf(r)["human_attention"] === true
@@ -196,9 +196,9 @@ export function EngagementPage({
               </span>
               <span>
                 {module === "knowledge"
-                  ? "Private uploads · publication requires approval"
+                  ? "Private uploads, publication requires approval"
                   : module === "calls"
-                    ? "Calling not operational · readiness checks required"
+                    ? "Calling not operational, readiness checks required"
                     : "Approval, execution and provider evidence remain separate"}
               </span>
             </div>
@@ -267,7 +267,7 @@ export function EngagementPage({
                           .filter((c) => c.module === "customers")
                           .map((c) => (
                             <option key={c.id} value={c.id}>
-                              {c.title} · {c.reference}
+                              {c.title}, {c.reference}
                             </option>
                           ))}
                       </select>
@@ -328,7 +328,7 @@ export function EngagementPage({
                             className="flex flex-wrap justify-between gap-2 border-b py-3 text-xs"
                           >
                             <span>
-                              {r.reference} · {r.title}
+                              {r.reference}, {r.title}
                             </span>
                             <span className="text-muted-foreground">{r.status}</span>
                           </div>
@@ -440,10 +440,10 @@ export function EngagementPage({
                           {outcomes.map((o) => (
                             <span
                               className="status-badge"
-                              title={o.reasons.join(" · ")}
+                              title={o.reasons.join(", ")}
                               key={o.c.id}
                             >
-                              {o.c.title} · {o.eligible ? "Eligible" : o.reasons[0]}
+                              {o.c.title}, {o.eligible ? "Eligible" : o.reasons[0]}
                             </span>
                           ))}
                         </div>
@@ -502,7 +502,7 @@ export function EngagementPage({
                             </div>
                             <div className="mt-4 flex items-center justify-between">
                               <span className="text-xs text-muted-foreground">
-                                Version {text(d["current_version"], "1")} · {r.reference}
+                                Version {text(d["current_version"], "1")}, {r.reference}
                               </span>
                               <Button variant="link" size="sm" onClick={() => setSelected(r)}>
                                 Inspect role
@@ -575,7 +575,7 @@ export function EngagementPage({
                                     {module === "knowledge" &&
                                       d["private_customer_data"] === true && (
                                         <p className="mt-2 text-xs text-destructive">
-                                          Private · not general AI knowledge
+                                          Private, not general AI knowledge
                                         </p>
                                       )}
                                   </td>

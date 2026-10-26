@@ -136,7 +136,7 @@ export function AdminPage({
                 </div>
                 <div className="panel p-5">
                   <p className="text-xs text-muted-foreground">Recommendations</p>
-                  <p className="mt-3 text-sm">Review required · not guaranteed revenue</p>
+                  <p className="mt-3 text-sm">Review required, not guaranteed revenue</p>
                 </div>
                 <div className="panel p-5">
                   <p className="text-xs text-muted-foreground">Completed actions</p>
@@ -163,18 +163,18 @@ export function AdminPage({
                         </div>
                         <h2 className="mt-3 text-sm font-semibold">{r.issue}</h2>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          {r.record.company ?? r.record.title} · {r.record.reference} ·{" "}
+                          {r.record.company ?? r.record.title}, {r.record.reference} ·{" "}
                           {r.record.owner_name}
                         </p>
                         <p className="mt-2 text-xs">
-                          {r.evidence} · {r.age} days since update
+                          {r.evidence}, {r.age} days since update
                         </p>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          {r.explanation} · Known value:{" "}
+                          {r.explanation}, Known value:{" "}
                           {r.record.amount
                             ? `${r.record.amount.toLocaleString("en-IN")} (record currency)`
                             : "Not recorded"}{" "}
-                          · Due: {r.record.due_at ?? "Not scheduled"}
+                         , Due: {r.record.due_at ?? "Not scheduled"}
                         </p>
                       </div>
                       <Button
@@ -199,7 +199,7 @@ export function AdminPage({
                   <div className="border-b py-4 text-xs" key={r.id}>
                     <span className="status-badge">{r.status}</span>
                     <p className="mt-2">
-                      {r.title} · {text(r.details)}
+                      {r.title}, {text(r.details)}
                     </p>
                   </div>
                 ))}
@@ -230,7 +230,7 @@ export function AdminPage({
               <div className="mb-5 flex items-center gap-3">
                 <ShieldCheck size={16} className="text-primary" />
                 <p className="text-xs text-muted-foreground">
-                  Read-only history · secrets redacted · record-access scoped
+                  Read-only history, secrets redacted, record-access scoped
                 </p>
               </div>
               <input
@@ -254,11 +254,11 @@ export function AdminPage({
                       <div className="min-w-0">
                         <p className="font-semibold">{a.action}</p>
                         <p className="mt-2 text-muted-foreground">
-                          {a.actor_name} · {new Date(a.created_at).toLocaleString("en-IN")} ·{" "}
+                          {a.actor_name}, {new Date(a.created_at).toLocaleString("en-IN")} ·{" "}
                           {a.reference ?? a.module}
                         </p>
                         <p className="mt-2">
-                          {a.result} · Version {a.version ?? "—"} ·{" "}
+                          {a.result}, Version {a.version ?? "—"} ·{" "}
                           {a.reason ?? "No override recorded"}
                         </p>
                       </div>
@@ -332,7 +332,7 @@ export function AdminPage({
                   <div className="text-xs font-semibold">
                     {n}
                     <p className="mt-2 font-medium text-muted-foreground">
-                      Paused · Trigger not configured
+                      Paused, Trigger not configured
                     </p>
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -365,7 +365,7 @@ export function AdminPage({
                       Insufficient data to calculate this metric.
                     </p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Provider evidence not available · review the provider portal
+                      Provider evidence not available, review the provider portal
                     </p>
                   </section>
                 ))}
@@ -391,7 +391,7 @@ export function AdminPage({
           <DialogDescription>Recommendation — review evidence before action</DialogDescription>
           <p className="text-sm">{risk?.evidence}</p>
           <p className="text-xs text-muted-foreground">
-            Suggested: {risk?.suggested} · Owner: {risk?.record.owner_name}
+            Suggested: {risk?.suggested}, Owner: {risk?.record.owner_name}
           </p>
           {risk && (
             <Button variant="link" asChild>
@@ -455,8 +455,8 @@ export function AdminPage({
             ))}
           </div>
           <p className="text-xs">
-            Approval: {selectedAudit?.approval_reference ?? "—"} · Provider reference:{" "}
-            {selectedAudit?.provider_reference ?? "—"} · Error: {selectedAudit?.error ?? "—"}
+            Approval: {selectedAudit?.approval_reference ?? "—"}, Provider reference:{" "}
+            {selectedAudit?.provider_reference ?? "—"}, Error: {selectedAudit?.error ?? "—"}
           </p>
         </DialogContent>
       </Dialog>

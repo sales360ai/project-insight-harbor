@@ -204,7 +204,7 @@ export function EngagementForm({
         </DialogTitle>
         <DialogDescription>
           {test
-            ? "Synthetic Test records · staff sign-in required to save."
+            ? "Synthetic Test records, staff sign-in required to save."
             : "Changes to approved content require re-review."}
         </DialogDescription>
         <form onSubmit={submit} className="space-y-5">
@@ -236,7 +236,7 @@ export function EngagementForm({
                     .filter((c) => c.module === "customers")
                     .map((c) => (
                       <option key={c.id} value={c.customer_key ?? ""}>
-                        {c.title} · {c.reference}
+                        {c.title}, {c.reference}
                       </option>
                     ))}
                 </select>
@@ -258,7 +258,7 @@ export function EngagementForm({
                   )
                   .map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.reference} · {c.title}
+                      {c.reference}, {c.title}
                     </option>
                   ))}
               </select>
@@ -304,7 +304,7 @@ export function EngagementForm({
             <label className="block border-y py-4 text-xs">
               <span className="mb-3 flex items-center gap-2">
                 <Upload size={15} />
-                Private source file · 20 MB maximum
+                Private source file, 20 MB maximum
               </span>
               <input
                 type="file"

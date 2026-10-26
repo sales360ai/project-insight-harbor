@@ -114,7 +114,7 @@ export function EngagementDetail({
       <DialogContent className="max-h-[92dvh] w-[calc(100%-2rem)] min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto [&>*]:min-w-0">
         <DialogTitle>{record.title}</DialogTitle>
         <DialogDescription>
-          {record.reference} · {moduleNames[record.module]} ·{" "}
+          {record.reference}, {moduleNames[record.module]} ·{" "}
           {test ? "Synthetic Test record" : record.owner_name}
         </DialogDescription>
         <div className="flex flex-wrap items-center gap-2 border-y py-3">
@@ -211,7 +211,7 @@ export function EngagementDetail({
                   module: "templates",
                   record: {
                     ...record,
-                    title: `${record.title} · new version`,
+                    title: `${record.title}, new version`,
                     details: { ...d, version: Number(d["version"] ?? 1) + 1 },
                   },
                   status: "Draft",
@@ -271,7 +271,7 @@ export function EngagementDetail({
               <article key={h.id} className="border-b pb-3 text-xs">
                 <p>{h.action}</p>
                 <p className="mt-2 text-muted-foreground">
-                  {h.actor_name} · {new Date(h.created_at).toLocaleString("en-IN")}
+                  {h.actor_name}, {new Date(h.created_at).toLocaleString("en-IN")}
                 </p>
               </article>
             ))}
@@ -319,7 +319,7 @@ export function EngagementDetail({
                 }}
               >
                 <FileText />
-                Open private source · 60-second link
+                Open private source, 60-second link
               </Button>
             )}
           </>
@@ -342,7 +342,7 @@ export function EngagementDetail({
                   Approval never implies execution.
                 </p>
                 <h3 className="text-sm font-semibold">
-                  Instructions · version {text(d["current_version"], "1")}
+                  Instructions, version {text(d["current_version"], "1")}
                 </h3>
                 <p className="whitespace-pre-wrap text-xs leading-6">{text(d["instructions"])}</p>
                 <div className="flex flex-wrap gap-2">
@@ -423,7 +423,7 @@ export function EngagementDetail({
                         return (
                           <div key={i} className="mb-3">
                             <p className="text-xs">
-                              Version {text(x["version"])} · {text(x["approval"])}
+                              Version {text(x["version"])}, {text(x["approval"])}
                             </p>
                             <Button
                               className="mt-2"
@@ -478,7 +478,7 @@ export function EngagementDetail({
                   </p>
                 )}
                 <p className="text-xs">
-                  Business: {record.approval_state} · Provider:{" "}
+                  Business: {record.approval_state}, Provider:{" "}
                   {text(d["provider_approval"], "Awaiting provider approval.")}
                 </p>
                 <div className="flex gap-2">
@@ -514,7 +514,7 @@ export function EngagementDetail({
                 <p className="text-xs">
                   {eligible?.eligible
                     ? "Eligible for review — approval and provider connection still required"
-                    : (eligible?.reasons.join(" · ") ?? "Customer permission unavailable")}
+                    : (eligible?.reasons.join(", ") ?? "Customer permission unavailable")}
                 </p>
                 <p className="mt-3 text-xs text-muted-foreground">
                   The same consent and frequency controls as Campaigns apply again immediately
@@ -551,7 +551,7 @@ export function EngagementDetail({
             {text(d["notes"], "") && (
               <section className="border-y border-dashed bg-muted p-4">
                 <h3 className="mb-2 text-xs font-semibold">
-                  INTERNAL NOTES · NOT CUSTOMER MESSAGES
+                  INTERNAL NOTES, NOT CUSTOMER MESSAGES
                 </h3>
                 <p className="whitespace-pre-wrap text-xs">{text(d["notes"])}</p>
               </section>

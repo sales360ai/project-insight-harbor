@@ -68,7 +68,7 @@ export function IntegrationsView({
               </div>
               <div className="flex justify-between">
                 <dt>Owner / environment</dt>
-                <dd>Super Admin · Test</dd>
+                <dd>Super Admin, Test</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Number / sender / mailbox</dt>
@@ -92,9 +92,9 @@ export function IntegrationsView({
                 <dt className="text-muted-foreground">Latest error / required next action</dt>
                 <dd className="mt-1">
                   {id === "supabase"
-                    ? "No reported read error · review backup policy"
+                    ? "No reported read error, review backup policy"
                     : id === "crm"
-                      ? "Optional · off by default"
+                      ? "Optional, off by default"
                       : id === "sms"
                         ? "Select provider and implement connection"
                         : "Integration not connected."}
@@ -123,7 +123,7 @@ export function IntegrationsView({
       >
         <DialogContent className="max-h-[90dvh] max-w-2xl overflow-auto">
           <DialogTitle>{item?.[1]}</DialogTitle>
-          <DialogDescription>Non-secret connection settings · Test environment</DialogDescription>
+          <DialogDescription>Non-secret connection settings, Test environment</DialogDescription>
           <Tabs
             tabs={[
               "Connection",
@@ -143,7 +143,7 @@ export function IntegrationsView({
                 .filter((c) => c.module === "integrations" && c.title === item?.[1])
                 .map((c) => (
                   <p className="border-b py-3 text-xs" key={c.id}>
-                    Version {c.version} · {c.state} · {c.reason} ·{" "}
+                    Version {c.version}, {c.state}, {c.reason} ·{" "}
                     {new Date(c.updated_at).toLocaleString("en-IN")}
                   </p>
                 ))}
