@@ -38,14 +38,17 @@
 - [ ] Automatic PDF/Word/image/audio/video extraction (processing service not connected; manual reviewed text supported)
 
 # Phase 4
-- [ ] Revenue risks and recommendations with evidence and audited actions
-- [ ] Nine filtered reports, Excel/PDF exports and metric dictionary
-- [ ] Fourteen truthful integration cards, email/SMS settings and health
-- [ ] Business settings and versioned sales-rule review/test/approval/publication
-- [ ] Editable pipeline stages with safe record migration and history
-- [ ] Staff access changes, revocation and open-work reassignment
-- [ ] Guided import, explicit unknown consent and duplicate review
-- [ ] Immutable redacted audit history and scoped notifications
-- [ ] Mobile, long-list performance, subtle motion and exact empty states
-- [ ] Rule tests and desktop/mobile verification
+- [x] Revenue risks and recommendations with evidence and audited actions
+- [x] Nine filtered reports, Excel/PDF exports and metric dictionary
+- [x] Fourteen truthful integration cards, email/SMS settings and health
+- [x] Business settings and versioned sales-rule review/test/approval/publication
+- [x] Editable pipeline stages with safe record migration and history
+- [x] Staff access changes, revocation and open-work reassignment
+- [x] Guided import, explicit unknown consent and duplicate review
+- [x] Immutable redacted audit history and scoped notifications
+- [x] Mobile, long-list performance, subtle motion and exact empty states
+- [x] Rule tests and desktop/mobile verification
 - [ ] Authenticated end-to-end verification (external Supabase session unavailable)
+- [ ] Operational provider controls, credential replacement, tests and live activation (actual service connectors are not available)
+- [ ] Verified usage, backups and restore-test evidence (provider evidence unavailable)
+- [ ] Automated routing, quiet-hours execution and provider-dependent sales-rule sample tests (automation/provider connections unavailable)
