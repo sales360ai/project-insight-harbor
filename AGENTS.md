@@ -13,3 +13,5 @@
 - All staff reads and actions use authenticated TanStack server functions with Supabase RLS; public review pages read only explicitly synthetic Test rows, so private records never leak through the review experience.
 - Staff profiles and roles are separate tables; Super Admin permissions require AAL2, and record changes generate activity history through database triggers.
 - Provider delivery and WooCommerce commerce states are not editable staff statuses, preserving their external source of truth.
+- Phase 2 extends command_records with module-specific details and same-customer related-record links; sales views and shared forms live in the existing command directory to preserve the foundation.
+- Lifecycle validation is enforced in server functions and database triggers; quotation revisions and approval requests use transactional SQL functions, and material edits reset approval independently of delivery.

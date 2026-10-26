@@ -9,13 +9,15 @@
 
 # Phase 2
 - [x] Explain “Always allow” database approvals (only the user can save this preference)
-- [ ] Cross-linked sales records and realistic Supabase Test data across nine modules
-- [ ] Leads list/detail, qualification, duplicate review and sales actions
-- [ ] Customer360 tabs, summaries, consent and linked records
-- [ ] Pipeline kanban, stage history, win/loss and explained reopening
-- [ ] Tasks views, actions and follow-up stop conditions
-- [ ] Appointment scheduling, pending calendar states and labelled mock confirmation events
-- [ ] Quotations, line items, revisions, approvals, downloads and separate sending states
-- [ ] WooCommerce-owned orders/payments and product catalogue views
-- [ ] Approval decisions, comments and material-change re-review
-- [ ] Permissions, business-rule tests and browser verification
+- [x] Cross-linked sales records and realistic Supabase Test data across nine modules
+- [x] Leads list/detail, qualification, duplicate review and sales actions
+- [x] Customer360 tabs, summaries, consent and linked records
+- [x] Pipeline kanban, stage history, win/loss and explained reopening
+- [x] Tasks views, actions and follow-up stop conditions
+- [x] Appointment scheduling, pending calendar states and labelled mock confirmation events
+- [x] Quotations, line items, revisions, approvals, downloads and separate sending states
+- [x] WooCommerce-owned orders/payments and product catalogue views
+- [x] Approval decisions, comments and material-change re-review
+- [x] Business-rule tests and sample-page browser verification
+- [ ] Authenticated end-to-end writes (external Supabase session is unavailable)
+- [ ] Live AI drafting, messaging, calendar availability and WooCommerce refresh (services not connected)
