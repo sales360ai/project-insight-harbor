@@ -3,7 +3,7 @@ import { Link,useNavigate } from '@tanstack/react-router';
 import { Command,Eye,EyeOff,ArrowRight,ShieldCheck,Sun,Moon,ArrowLeft,LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
-import { signInStaff } from '@/lib/command.functions';
+import { signInStaff,activateStaff } from '@/lib/command.functions';
 import { useWorkspace } from './workspace';
 export function AuthPage({mode='login'}:{mode?:'login'|'activate'|'reset'}) {
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [confirm,setConfirm]=useState('');const [show,setShow]=useState(false);const [forgot,setForgot]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [message,setMessage]=useState('');const [mfa,setMfa]=useState(false);const [qr,setQr]=useState('');const [factorId,setFactorId]=useState('');const [code,setCode]=useState('');const [validLink,setValidLink]=useState(false);const {dark,toggleTheme}=useWorkspace();const navigate=useNavigate();
@@ -16,7 +16,7 @@ export function AuthPage({mode='login'}:{mode?:'login'|'activate'|'reset'}) {
  const submit=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{
  if(mfa){const {error:e}=await supabase.auth.mfa.challengeAndVerify({factorId,code});if(e)throw e;await navigate({to:'/dashboard'});return;}
  if(forgot){const {error:e}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:`${window.location.origin}/reset-password`});if(e)throw e;setMessage('If this email has an account, a reset link has been sent.');return;}
- if(mode!=='login'){if(!validLink)throw new Error('Expired invitation. Ask your administrator for a new invitation.');if(password!==confirm)throw new Error('Passwords do not match.');if(password.length<12)throw new Error('Use at least 12 characters.');const {error:e}=await supabase.auth.updateUser({password});if(e)throw e;await verify();return;}
+ if(mode!=='login'){if(!validLink)throw new Error('Expired invitation. Ask your administrator for a new invitation.');if(password!==confirm)throw new Error('Passwords do not match.');if(password.length<12)throw new Error('Use at least 12 characters.');const {error:e}=await supabase.auth.updateUser({password});if(e)throw e;if(mode==='activate')await activateStaff();await verify();return;}
  const session=await signInStaff({data:{email,password}});const {error:e}=await supabase.auth.setSession(session);if(e)throw e;await verify();
  }catch(e){setError(e instanceof Error?e.message:'Could not sign in. Please try again.');}finally{setBusy(false);}};
  const title=mfa?'Two-step verification':forgot?'Reset your password':mode==='activate'?'Activate your account':mode==='reset'?'Set a new password':'Welcome back';
