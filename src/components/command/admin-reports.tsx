@@ -19,17 +19,19 @@ export function ReportsView({
   records,
   test,
   dictionary = false,
+  stalledDays = 14,
 }: {
   records: CommandRecord[];
   test: boolean;
   dictionary?: boolean;
+  stalledDays?: number;
 }) {
   const [category, setCategory] = useState<string>(reportCategories[0]);
   const [filters, setFilters] = useState<ReportFilter>(defaultReportFilter);
   const [busy, setBusy] = useState(false);
   const auditExport = useServerFn(logSensitiveExport);
   const rows = useMemo(() => reportRows(records, filters), [records, filters]);
-  const metrics = useMemo(() => buildMetrics(rows), [rows]);
+  const metrics = useMemo(() => buildMetrics(rows,stalledDays), [rows,stalledDays]);
   const shown = dictionary ? metrics : metrics.filter((m) => m.category === category);
   const refreshed = rows
     .map((r) => r.updated_at)

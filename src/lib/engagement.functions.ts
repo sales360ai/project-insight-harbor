@@ -176,6 +176,8 @@ export const checkCommunication = createServerFn({ method: "POST" })
       _action: "send",
     });
     if (!can || !view) throw new Error("You do not have permission to send.");
+    const {data:health}=await context.supabase.from("command_config").select("payload").eq("module","health").eq("state","Published").order("updated_at",{ascending:false}).limit(1).maybeSingle();
+    if(health?.payload&&typeof health.payload==="object"&&!Array.isArray(health.payload)&&health.payload["paused"]===true)return {ready:false,error:"Future outreach paused — review before resuming.",outcomes:[]};
     const all = await context.supabase
       .from("command_records")
       .select("*")
