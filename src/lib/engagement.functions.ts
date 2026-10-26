@@ -26,7 +26,8 @@ export const saveEngagement=createServerFn({method:'POST'}).middleware([requireS
 export const requestEngagementApproval=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(v=>z.object({id:z.string().uuid()}).parse(v)).handler(async({context,data})=>{const r=await context.supabase.rpc('command_phase3_request',{_id:data.id});if(r.error)throw new Error(r.error.message);return {id:r.data};});
 export const checkCommunication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(v=>z.object({id:z.string().uuid(),testContacts:z.boolean().default(false)}).parse(v)).handler(async({context,data})=>{
  const {data:r,error}=await context.supabase.from('command_records').select('*').eq('id',data.id).single();if(error||!r||r.is_demo)throw new Error('You do not have permission to view this record.');
- const {data:can}=await context.supabase.rpc('command_can',{_module:r.module,_action:'send'});if(!can)throw new Error('You do not have permission to send.');
+ if(!['inbox','campaigns','retention'].includes(r.module))throw new Error('This record is not a supported communication.');
+ const {data:view}=await context.supabase.rpc('command_can',{_module:r.module,_action:'view'});const {data:can}=await context.supabase.rpc('command_can',{_module:r.module,_action:'send'});if(!can||!view)throw new Error('You do not have permission to send.');
  const all=await context.supabase.from('command_records').select('*').eq('is_demo',false).limit(1000);if(all.error)throw new Error(all.error.message);const records=all.data;const d=detailsOf(r);const channel=text(d['channel'],'Email');
  const customers=r.customer_key?records.filter(c=>c.module==='customers'&&c.customer_key===r.customer_key):segmentCustomers(records,text(d['segment']),text(d['service'],''),text(d['pipeline_stage'],''),text(d['customer_source'],''));
  const outcomes=customers.map(c=>({reference:c.reference,...eligibility(c,records,channel,Date.now(),r.module==='inbox'||text(d['purpose']).includes('Qualified')),...personalize(text(d['content']??d['draft'],''),{name:c.title,service:text(d['service'],''),company:c.company??''})}));
@@ -36,7 +37,8 @@ export const checkCommunication=createServerFn({method:'POST'}).middleware([requ
  return {ready:false,error:'Integration not connected. Nothing was sent or scheduled.',outcomes};
 });
 export const knowledgeFileLink=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(v=>z.object({id:z.string().uuid()}).parse(v)).handler(async({context,data})=>{
- const r=await context.supabase.from('command_records').select('*').eq('id',data.id).eq('module','knowledge').single();if(r.error||!r.data||r.data.is_demo)throw new Error('You do not have permission to view this record.');const path=text(detailsOf(r.data)['storage_path'],'');if(!path)throw new Error('No uploaded file is available.');
+ const {data:can}=await context.supabase.rpc('command_can',{_module:'knowledge',_action:'view'});if(!can)throw new Error('You do not have permission to view this record.');
+ const r=await context.supabase.from('command_records').select('*').eq('id',data.id).eq('module','knowledge').single();if(r.error||!r.data||r.data.is_demo)throw new Error('You do not have permission to view this record.');const path=text(detailsOf(r.data)['storage_path'],'');if(!path||path.split('/')[1]!==r.data.id)throw new Error('No valid uploaded file is available.');
  const result=await context.supabase.storage.from('command-knowledge').createSignedUrl(path,60);if(result.error)throw new Error(result.error.message);return {url:result.data.signedUrl};
 });
 export const attachKnowledgeFile=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(v=>z.object({id:z.string().uuid(),path:z.string().min(1).max(500),mime:z.string().max(100),name:z.string().max(250)}).parse(v)).handler(async({context,data})=>{
