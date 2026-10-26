@@ -18,3 +18,6 @@
 - Phase 3 engagement views extend the command shell and generic record store; provider evidence is immutable to staff, while approvals use a transactional request RPC and separate execution state.
 - Knowledge files remain in private Supabase Storage with record-scoped reads and short-lived signed links; file processing is a separate gate from approval and publication.
 - AI calls use authenticated permission-scoped server functions and server-only streamed Responses helpers; durable access blocks are stored in Supabase, and read-only draft generation never invokes customer sending or commercial actions.
+
+- Phase 4 uses command_config versions, scoped command_audit and command_imports; publish/import/access RPCs run as the authenticated caller, and reports derive only from permitted records.
+- Report exports and spreadsheet parsing are lazy-loaded browser operations; long lists use a shared virtualized list, and unsupported integrations never claim operational readiness.
