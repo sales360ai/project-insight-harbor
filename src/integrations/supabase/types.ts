@@ -515,9 +515,27 @@ export type Database = {
         Args: { _action: string; _module: string }
         Returns: boolean
       }
+      command_claim_enquiry_analysis: {
+        Args: { _intake_id: string; _lease_token: string }
+        Returns: Json
+      }
+      command_finish_enquiry_analysis: {
+        Args: {
+          _failure_code?: string
+          _intake_id: string
+          _lease_token: string
+          _model?: string
+          _result?: Json
+        }
+        Returns: Json
+      }
       command_import_contacts: {
         Args: { _file: string; _rows: Json; _source: string }
         Returns: string
+      }
+      command_ingest_enquiry: {
+        Args: { _event_id: string; _input: Json; _source: string }
+        Returns: Json
       }
       command_is_admin: { Args: never; Returns: boolean }
       command_login_check: { Args: { _key: string }; Returns: boolean }
@@ -525,6 +543,7 @@ export type Database = {
         Args: { _key: string; _success: boolean }
         Returns: undefined
       }
+      command_pending_enquiry_analysis: { Args: never; Returns: Json }
       command_phase3_request: { Args: { _id: string }; Returns: string }
       command_pipeline_stages: { Args: never; Returns: string[] }
       command_publish_config: {
@@ -549,6 +568,10 @@ export type Database = {
           _value: string
         }
         Returns: undefined
+      }
+      command_submit_dashboard_enquiry: {
+        Args: { _actor: string; _event_id: string; _form?: Json; _input: Json }
+        Returns: Json
       }
     }
     Enums: {
