@@ -21,3 +21,4 @@
 
 - Phase 4 uses command_config versions, scoped command_audit and command_imports; publish/import/access RPCs run as the authenticated caller, and reports derive only from permitted records.
 - Report exports and spreadsheet parsing are lazy-loaded browser operations; long lists use a shared virtualized list, and unsupported integrations never claim operational readiness.
+- New staff enquiries go through the authenticated src/lib/enquiry.functions.ts intake (service-only RPC called with the verified user ID); mapping/display rules live in browser-safe src/lib/enquiry-model.ts, and AI assessments are read-only, written only by the external n8n worker.
