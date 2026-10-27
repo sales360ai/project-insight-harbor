@@ -5,9 +5,9 @@ import type { Json } from '@/integrations/supabase/types';
 import { friendlyIntakeError } from './enquiry-model';
 
 const s=(max:number)=>z.string().trim().min(1).max(max);
-const inputSchema=z.object({name:s(200),message:s(5000),phone:z.string().regex(/^\+[1-9]\d{6,14}$/).optional(),email:z.string().email().max(320).optional(),company:s(200).optional(),product_interest:s(300).optional(),channel:s(100).optional(),contact_permission:z.enum(['Unknown','Opted out'])}).strict().refine(v=>!!v.phone||!!v.email,'Email or phone required');
+const inputSchema=z.object({name:s(160),message:s(12000),phone:z.string().regex(/^\+[1-9]\d{6,14}$/).optional(),email:z.string().email().max(254).optional(),company:s(200).optional(),product_interest:s(300).optional(),channel:s(80).optional(),contact_permission:z.enum(['Unknown','Opted out'])}).strict().refine(v=>!!v.phone||!!v.email,'Email or phone required');
 const detailsSchema=z.object({qualification_answers:z.unknown().optional(),budget:z.union([z.number(),z.string()]).optional(),timeline:z.string().max(500).optional(),requirements:z.unknown().optional(),urgency:z.string().max(200).optional(),qualification_reasons:z.unknown().optional(),current_stage:z.string().max(200).optional(),last_contact:z.string().max(40).optional()}).strict();
-const formSchema=z.object({title:s(300),source:s(100),assigned_to:z.string().uuid().nullable(),next_action:z.string().max(1000),due_at:z.string().datetime().nullable(),customer_key:z.string().max(200).nullable(),details:detailsSchema}).strict();
+const formSchema=z.object({title:s(300),source:s(80),assigned_to:z.string().uuid().nullable(),next_action:z.string().max(1000),due_at:z.string().datetime().nullable(),customer_key:z.string().max(200).nullable(),details:detailsSchema}).strict();
 const schema=z.object({event_id:z.string().uuid(),input:inputSchema,form:formSchema}).strict();
 
 export const submitDashboardEnquiry=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(data=>schema.parse(data)).handler(async({context,data})=>{
