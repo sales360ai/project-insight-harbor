@@ -19,6 +19,16 @@ describe('enquiry intake mapping', () => {
   it('rejects phone without country code', () => { expect(buildEnquiryPayload(base({phone:'9876543210'})).ok).toBe(false); });
   it('never accepts opt-in permission', () => { expect(buildEnquiryPayload(base({contact_permission:'Opted in'})).ok).toBe(false); });
 });
+describe('field limits', () => {
+  it('enforces deployed limits', () => {
+    expect(buildEnquiryPayload(base({customer_name:'a'.repeat(160)})).ok).toBe(true);
+    expect(buildEnquiryPayload(base({customer_name:'a'.repeat(161)})).ok).toBe(false);
+    expect(buildEnquiryPayload(base({original_text:'a'.repeat(12001)})).ok).toBe(false);
+    expect(buildEnquiryPayload(base({email:'a'.repeat(250)+'@x.co'})).ok).toBe(false);
+    expect(buildEnquiryPayload(base({channel:'a'.repeat(81)})).ok).toBe(false);
+    expect(buildEnquiryPayload(base({},{source:'a'.repeat(81)})).ok).toBe(false);
+  });
+});
 describe('retry event stability', () => {
   it('reuses the event id for the same payload and renews it when changed', () => {
     let n=0;const gen=()=>`id${++n}`;const a=eventIdFor(null,'p1',gen);
@@ -41,12 +51,19 @@ describe('AI review states', () => {
   });
   it('never claims completion before persisted completion', () => {
     expect(saveMessage({analysis_state:'pending'})).toBe('Enquiry saved; AI review pending.');
-    expect(saveMessage({analysis_state:'pending',duplicate:true})).toBe('Saved; human identity review required.');
+    expect(saveMessage({analysis_state:'pending',duplicate:true})).toBe('Enquiry saved; AI review pending.');
+    expect(saveMessage({analysis_state:'completed',duplicate:true})).toBe('Enquiry saved; AI review completed. Human review required.');
+    expect(saveMessage({analysis_state:'failed'})).toBe('Enquiry saved; AI review failed. Please review manually.');
+    expect(saveMessage({analysis_state:'processing'})).toBe('Enquiry saved; AI review in progress.');
+    expect(saveMessage({analysis_state:'needs_review'})).toBe('Enquiry saved; AI review needs human review.');
+    expect(saveMessage({analysis_state:'completed',identity_state:'needs_review'})).toBe('Saved; human identity review required.');
   });
 });
 describe('error states', () => {
   it('maps contact mismatch and hides raw errors', () => {
     expect(friendlyIntakeError('CUSTOMER_CONTACT_MISMATCH')).toMatch(/does not match/);
+    for(const c of ['DASHBOARD_INTAKE_NOT_PERMITTED','ENQUIRY_REQUIRES_ADMIN_REVIEW','EVENT_PAYLOAD_CONFLICT','DASHBOARD_INTAKE_RATE_LIMIT','INVALID_DASHBOARD_FORM','INVALID_ENQUIRY_INPUT','INVALID_ENQUIRY_FIELD'])expect(friendlyIntakeError(`ERROR: ${c}`)).not.toBe('Could not save the enquiry. Please try again.');
+    expect(friendlyIntakeError('RATE_LIMIT')).toBe('Could not save the enquiry. Please try again.');
     expect(friendlyIntakeError('relation x violates constraint')).toBe('Could not save the enquiry. Please try again.');
   });
 });

@@ -13,6 +13,11 @@ export function buildEnquiryPayload(v:FormValues):{ok:true;input:EnquiryInput;fo
  if(!name)return {ok:false,error:'Enter the customer/contact name.'};
  if(!message)return {ok:false,error:'Enter the original enquiry message.'};
  if(!phone&&!email)return {ok:false,error:'Enter an email or a phone number.'};
+ if(name.length>160)return {ok:false,error:'Customer/contact name must be 160 characters or fewer.'};
+ if(message.length>12000)return {ok:false,error:'Original enquiry must be 12,000 characters or fewer.'};
+ if(email.length>254)return {ok:false,error:'Email must be 254 characters or fewer.'};
+ if(str(d['channel']).length>80)return {ok:false,error:'Channel must be 80 characters or fewer.'};
+ if(str(v.source).length>80)return {ok:false,error:'Source must be 80 characters or fewer.'};
  if(phone&&!/^\+[1-9]\d{6,14}$/.test(phone))return {ok:false,error:'Phone must include the country code, for example +91 98765 43210.'};
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return {ok:false,error:'Enter a valid email address.'};
  const permission=str(d['contact_permission'])||'Unknown';
@@ -35,12 +40,18 @@ export function aiReviewOf(details:Record<string,unknown>):AiReview{
  return {state,label:state?labels[state]:'No AI review recorded.',summary:s('summary'),missing:usable&&Array.isArray(a['missing_information'])?(a['missing_information'] as unknown[]).filter((x):x is string=>typeof x==='string'&&!!x.trim()):[],suggested:s('recommended_next_action'),model:s('model'),generatedAt:s('generated_at')};
 }
 export function saveMessage(r:{analysis_state?:string|null;identity_state?:string|null;duplicate?:boolean}){
- const identity=String(r.identity_state??'').toLowerCase();
- if(r.duplicate||identity.includes('review')||identity.includes('ambiguous')||identity.includes('conflict'))return 'Saved; human identity review required.';
- return r.analysis_state==='completed'?'Enquiry saved; AI review completed. Human review required.':'Enquiry saved; AI review pending.';
+ // duplicate=true only means an idempotent retry of the same event; it is not an identity conflict.
+ if(r.identity_state==='needs_review')return 'Saved; human identity review required.';
+ switch(r.analysis_state){
+  case 'completed':return 'Enquiry saved; AI review completed. Human review required.';
+  case 'processing':return 'Enquiry saved; AI review in progress.';
+  case 'failed':return 'Enquiry saved; AI review failed. Please review manually.';
+  case 'needs_review':return 'Enquiry saved; AI review needs human review.';
+  default:return 'Enquiry saved; AI review pending.';
+ }
 }
-const errorCodes:[string,string][]=[['CUSTOMER_CONTACT_MISMATCH','The selected customer does not match the phone or email entered. Clear the customer or correct the contact details.'],['RATE_LIMIT','Too many new enquiries in a short time. Please wait a minute and try again.'],['EVENT_PAYLOAD_MISMATCH','This enquiry changed after it was first submitted. Please submit it again.'],['PERMISSION','You do not have permission to create this enquiry.'],['SCOPE','You do not have permission to assign this enquiry.'],['OWNER','The selected owner cannot be assigned this enquiry.'],['INVALID','Some enquiry details are not valid. Check the form and try again.']];
-export function friendlyIntakeError(raw:string){const up=raw.toUpperCase();for(const [code,msg] of errorCodes)if(up.includes(code))return msg;if(up.includes('RATE')||up.includes('LIMIT'))return errorCodes[1]![1];return 'Could not save the enquiry. Please try again.';}
+const errorCodes:Record<string,string>={DASHBOARD_INTAKE_NOT_PERMITTED:'You do not have permission to create this enquiry.',ENQUIRY_REQUIRES_ADMIN_REVIEW:'This enquiry needs administrator review before it can be saved.',EVENT_PAYLOAD_CONFLICT:'This enquiry changed after it was first submitted. Please submit it again.',DASHBOARD_INTAKE_RATE_LIMIT:'Too many new enquiries in a short time. Please wait and try again.',INVALID_DASHBOARD_FORM:'Some form details are not valid. Check the form and try again.',INVALID_ENQUIRY_INPUT:'Some enquiry details are not valid. Check the name, message and contact details.',INVALID_ENQUIRY_FIELD:'An enquiry field is not allowed or is too long. Check the form and try again.',CUSTOMER_CONTACT_MISMATCH:'The selected customer does not match the phone or email entered. Clear the customer or correct the contact details.'};
+export function friendlyIntakeError(raw:string){const m=raw.match(/[A-Z][A-Z_]{3,}/g)??[];for(const c of m)if(c in errorCodes)return errorCodes[c]!;return 'Could not save the enquiry. Please try again.';}
 export type ActivationFacts={profileActive:boolean;roleCount:number;pending:{expires_at:string}|null;accepted:{expires_at:string;accepted_at:string}|null;now:number};
 export function activationDecision(f:ActivationFacts):'activate_pending'|'already_active'|'denied'{
  if(f.pending&&new Date(f.pending.expires_at).getTime()>=f.now)return 'activate_pending';
