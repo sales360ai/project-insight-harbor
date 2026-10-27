@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { Database } from '@/integrations/supabase/types';
+import { activationDecision } from './enquiry-model';
 
 export const getTestRecords=createServerFn({method:'GET'}).handler(async()=>{
  const url=process.env['SUPABASE_URL']; const key=process.env['SUPABASE_PUBLISHABLE_KEY'];
@@ -61,8 +62,11 @@ export const inviteStaff=createServerFn({method:'POST'}).middleware([requireSupa
 export const deactivateStaff=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(data=>z.object({id:z.string().uuid(),active:z.boolean()}).parse(data)).handler(async({context,data})=>{const {data:can}=await context.supabase.rpc('command_is_admin');if(!can||data.id===context.userId)throw new Error('You do not have permission to view this record.');const {error}=await context.supabase.from('staff_profiles').update({active:data.active}).eq('id',data.id);if(error)throw new Error(error.message);return {ok:true};});
 export const activateStaff=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const {data:user,error:authError}=await context.supabase.auth.getUser();if(authError||!user.user?.email)throw new Error('Expired invitation. Ask your administrator for a new invitation.');
- const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const {data:inv}=await supabaseAdmin.from('command_invitations').select('*').eq('email',user.user.email.toLowerCase()).is('accepted_at',null).order('created_at',{ascending:false}).limit(1).maybeSingle();
- if(!inv||new Date(inv.expires_at).getTime()<Date.now())throw new Error('Expired invitation. Ask your administrator for a new invitation.');
- const {error}=await supabaseAdmin.from('staff_profiles').update({active:true}).eq('id',context.userId);if(error)throw new Error(error.message);await supabaseAdmin.from('command_invitations').update({accepted_at:new Date().toISOString()}).eq('id',inv.id);return {ok:true};
+ const email=user.user.email.toLowerCase();const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+ const [{data:inv},{data:accepted},{data:profile},{data:roles}]=await Promise.all([supabaseAdmin.from('command_invitations').select('*').eq('email',email).is('accepted_at',null).order('created_at',{ascending:false}).limit(1).maybeSingle(),supabaseAdmin.from('command_invitations').select('*').eq('email',email).not('accepted_at','is',null).order('accepted_at',{ascending:false}).limit(1).maybeSingle(),supabaseAdmin.from('staff_profiles').select('active').eq('id',context.userId).maybeSingle(),supabaseAdmin.from('command_user_roles').select('id').eq('user_id',context.userId)]);
+ const decision=activationDecision({profileActive:!!profile?.active,roleCount:roles?.length??0,pending:inv,accepted:accepted?.accepted_at?{expires_at:accepted.expires_at,accepted_at:accepted.accepted_at}:null,now:Date.now()});
+ if(decision==='already_active')return {ok:true};
+ if(decision!=='activate_pending'||!inv)throw new Error('Expired invitation. Ask your administrator for a new invitation.');
+ const {error}=await supabaseAdmin.from('staff_profiles').update({active:true}).eq('id',context.userId);if(error)throw new Error('Could not activate this account.');await supabaseAdmin.from('command_invitations').update({accepted_at:new Date().toISOString()}).eq('id',inv.id);return {ok:true};
 });
 export const saveSettings=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(data=>z.object({invitation_days:z.number().int().min(1).max(30),session_minutes:z.number().int().min(5).max(480),max_login_attempts:z.number().int().min(3).max(10),lockout_minutes:z.number().int().min(5).max(120)}).parse(data)).handler(async({context,data})=>{const {data:can}=await context.supabase.rpc('command_can',{_module:'settings',_action:'configure'});if(!can)throw new Error('You do not have permission to view this record.');const {error}=await context.supabase.from('command_settings').update(data).eq('id',1);if(error)throw new Error(error.message);return {ok:true};});
