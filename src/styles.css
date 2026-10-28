@@ -192,7 +192,10 @@ time, td, .tabular, [class*=reference], .metric-number { font-variant-numeric: t
 @supports not (backdrop-filter: blur(1px)) { .glass, .command-topbar, [role=menu], [role=listbox], [data-sonner-toast], .popup-glass { background: var(--glass-solid) !important; } }
 @media (prefers-reduced-transparency: reduce) { .glass, .command-topbar, [role=menu], [role=listbox], [data-sonner-toast], .popup-glass { background: var(--glass-solid) !important; backdrop-filter:none; } .glass-backdrop{backdrop-filter:none;} }
 .command-dialog[data-state=open] { animation: dialog-in 320ms var(--ease) both !important; }
-@keyframes dialog-in { from { opacity:0; transform:translate(-50%,-50%) scale(.96); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
+/* Centering comes from the `translate` property (Tailwind v4); keyframes must only scale, or the offset doubles. */
+@keyframes dialog-in { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:none; } }
+.command-dialog { width:calc(100vw - 2rem); max-height:calc(100dvh - 2rem); overflow-y:auto; overflow-x:hidden; overflow-wrap:anywhere; }
+.command-dialog > * { min-width:0; }
 
 /* Buttons */
 .btn-base { transition: transform 120ms var(--ease), background-color 120ms var(--ease), box-shadow 120ms var(--ease), color 120ms var(--ease); }
