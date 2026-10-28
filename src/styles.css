@@ -194,7 +194,7 @@ time, td, .tabular, [class*=reference], .metric-number { font-variant-numeric: t
 .command-dialog[data-state=open] { animation: dialog-in 320ms var(--ease) both !important; }
 /* Centering comes from the `translate` property (Tailwind v4); keyframes must only scale, or the offset doubles. */
 @keyframes dialog-in { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:none; } }
-.command-dialog { max-width:min(var(--dialog-max, 100%), calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); overflow-y:auto; overflow-x:hidden; overflow-wrap:anywhere; }
+.command-dialog { width:calc(100vw - 2rem); max-height:calc(100dvh - 2rem); overflow-y:auto; overflow-x:hidden; overflow-wrap:anywhere; }
 .command-dialog > * { min-width:0; }
 
 /* Buttons */
