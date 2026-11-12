@@ -519,6 +519,14 @@ export type Database = {
         Args: { _intake_id: string; _lease_token: string }
         Returns: Json
       }
+      command_enquiry_knowledge_context: {
+        Args: { _interest: string; _message: string }
+        Returns: Json
+      }
+      command_ensure_enquiry_review_task: {
+        Args: { _enquiry_id: string }
+        Returns: Json
+      }
       command_finish_enquiry_analysis: {
         Args: {
           _failure_code?: string
@@ -535,6 +543,14 @@ export type Database = {
       }
       command_ingest_enquiry: {
         Args: { _event_id: string; _input: Json; _source: string }
+        Returns: Json
+      }
+      command_ingest_whatsapp_test_batch: {
+        Args: { _events: Json }
+        Returns: Json
+      }
+      command_ingest_whatsapp_test_message: {
+        Args: { _event: Json }
         Returns: Json
       }
       command_is_admin: { Args: never; Returns: boolean }
