@@ -52,3 +52,7 @@
 - [ ] Operational provider controls, credential replacement, tests and live activation (actual service connectors are not available)
 - [ ] Verified usage, backups and restore-test evidence (provider evidence unavailable)
 - [ ] Automated routing, quiet-hours execution and provider-dependent sales-rule sample tests (automation/provider connections unavailable)
+
+# Targeted sales layouts
+- [x] Distinct orders, payments, quotations, proposals and task presentations using existing records and actions
+- [x] Verify commercial popups and layouts on desktop and mobile

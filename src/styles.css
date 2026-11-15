@@ -316,3 +316,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); width:18
 .recharts-bar-rectangles .recharts-bar-rectangle:hover { opacity:1; }
 .recharts-tooltip-wrapper .recharts-default-tooltip { box-shadow:0 12px 32px -12px rgba(0,0,0,.4); }
 .recharts-text { font-family:var(--font-sans); font-variant-numeric:tabular-nums; }
+
+/* Scoped commercial document popups retain the shared dialog positioning. */
+.commercial-dialog { grid-template-rows:auto; align-content:start; }
+.commercial-dialog section, .commercial-dialog aside, .commercial-dialog dl { min-width:0; }
+.commercial-dialog button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
