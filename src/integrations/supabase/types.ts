@@ -562,6 +562,10 @@ export type Database = {
       command_pending_enquiry_analysis: { Args: never; Returns: Json }
       command_phase3_request: { Args: { _id: string }; Returns: string }
       command_pipeline_stages: { Args: never; Returns: string[] }
+      command_prepare_ecommerce_quote_test: {
+        Args: { _enquiry_id: string }
+        Returns: Json
+      }
       command_publish_config: {
         Args: { _id: string; _mapping?: Json }
         Returns: undefined
@@ -570,7 +574,19 @@ export type Database = {
         Args: { _action: string; _id: string }
         Returns: string
       }
+      command_quote_order_payment_test: {
+        Args: { _payment_simulated?: boolean; _quote_id: string }
+        Returns: Json
+      }
       command_redact: { Args: { _value: Json }; Returns: Json }
+      command_retention_review_test: {
+        Args: { _channel: string; _demo: boolean }
+        Returns: Json
+      }
+      command_sales_recovery_test: {
+        Args: { _demo: boolean; _opportunity_id?: string }
+        Returns: Json
+      }
       command_scope: {
         Args: { _assigned: string; _team: string }
         Returns: boolean
