@@ -24,3 +24,4 @@
 - New staff enquiries go through the authenticated src/lib/enquiry.functions.ts intake (service-only RPC called with the verified user ID); mapping/display rules live in browser-safe src/lib/enquiry-model.ts, and AI assessments are read-only, written only by the external n8n worker.
 
 - Orders/payments and quotation/proposal presentations share existing record modules and actions; dedicated browser-safe sales layouts distinguish documents without introducing new storage or permission domains.
+- Social Media walkthrough state stays local to the mounted page and uses no operational record or permission domain; sample analytics are separate from simulated channel activity, and live text requires an existing direct OpenAI connection.

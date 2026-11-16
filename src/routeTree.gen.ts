@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as ActivateRouteImport } from './routes/activate'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SocialMediaRouteImport } from './routes/social-media'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as ModulesModuleRouteImport } from './routes/modules/$module'
@@ -43,6 +44,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SocialMediaRoute = SocialMediaRouteImport.update({
+  id: '/social-media',
+  path: '/social-media',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/activate': typeof ActivateRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/social-media': typeof SocialMediaRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/activate': typeof ActivateRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/social-media': typeof SocialMediaRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
@@ -92,6 +100,7 @@ export interface FileRoutesById {
   '/activate': typeof ActivateRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/social-media': typeof SocialMediaRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
@@ -104,6 +113,7 @@ export interface FileRouteTypes {
     | '/activate'
     | '/auth'
     | '/reset-password'
+    | '/social-media'
     | '/dashboard'
     | '/profile'
     | '/modules/$module'
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
     | '/activate'
     | '/auth'
     | '/reset-password'
+    | '/social-media'
     | '/dashboard'
     | '/profile'
     | '/modules/$module'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
     | '/activate'
     | '/auth'
     | '/reset-password'
+    | '/social-media'
     | '/_authenticated/dashboard'
     | '/_authenticated/profile'
     | '/modules/$module'
@@ -137,6 +149,7 @@ export interface RootRouteChildren {
   ActivateRoute: typeof ActivateRoute
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SocialMediaRoute: typeof SocialMediaRoute
   ModulesModuleRoute: typeof ModulesModuleRoute
   ModulesReportsDictionaryRoute: typeof ModulesReportsDictionaryRoute
 }
@@ -176,6 +189,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/social-media': {
+      id: '/social-media'
+      path: '/social-media'
+      fullPath: '/social-media'
+      preLoaderRoute: typeof SocialMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/dashboard': {
@@ -228,6 +248,7 @@ const rootRouteChildren: RootRouteChildren = {
   ActivateRoute: ActivateRoute,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SocialMediaRoute: SocialMediaRoute,
   ModulesModuleRoute: ModulesModuleRoute,
   ModulesReportsDictionaryRoute: ModulesReportsDictionaryRoute,
 }

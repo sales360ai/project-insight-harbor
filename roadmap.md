@@ -56,3 +56,9 @@
 # Targeted sales layouts
 - [x] Distinct orders, payments, quotations, proposals and task presentations using existing records and actions
 - [x] Verify commercial popups and layouts on desktop and mobile
+
+# Social Media walkthrough
+- [x] Six linked demo tabs, local drafts/media, channel-specific posting and scheduling
+- [x] Clearly separated sample analytics and demo activity
+- [x] Focused rule tests and complete desktop/mobile walkthrough
+- [ ] Live GPT-5.4 mini text generation (blocked: no configured direct OpenAI secret or connection)
