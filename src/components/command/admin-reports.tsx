@@ -32,10 +32,11 @@ export function ReportsView({
   const [filters, setFilters] = useState<ReportFilter>(defaultReportFilter);
   const [busy, setBusy] = useState(false);
   const auditExport = useServerFn(logSensitiveExport);
-  const rows = useMemo(() => reportRows(records, filters), [records, filters]);
+  const scopedRecords = useMemo(() => summaryPopulation(records, test), [records, test]);
+  const rows = useMemo(() => reportRows(scopedRecords, filters), [scopedRecords, filters]);
   const metrics = useMemo(() => buildMetrics(rows, stalledDays), [rows, stalledDays]);
   const summary = useMemo(
-    () => salesHeadSummary(summaryPopulation(rows, test), stalledDays),
+    () => salesHeadSummary(rows, stalledDays),
     [rows, test, stalledDays],
   );
   const shown = dictionary ? metrics : metrics.filter((m) => m.category === category);
@@ -46,7 +47,7 @@ export function ReportsView({
   const values = (k: string) =>
     Array.from(
       new Set(
-        records
+        scopedRecords
           .map((r) =>
             k === "source"
               ? r.source

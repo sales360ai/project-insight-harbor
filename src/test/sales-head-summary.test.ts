@@ -64,6 +64,9 @@ describe("Collected evidence", () => {
     expect([isProviderPaid(real), isProviderPaid(sim), isProviderPaid(noRef)]).toEqual([true, false, false]);
     expect(metric([real, sim, noRef], "Collected")).toBe(100);
     expect(metric([sim], "Collected")).toMatch(/Insufficient/);
+    const fixture = rec({ module: "orders", amount: 70, details: { ...paid, simulated_payment_status: "Paid" } });
+    expect(isProviderPaid(fixture)).toBe(false);
+    expect(metric([real, fixture], "Collected")).toBe(100);
     expect(metric([real, sim, noRef], "Repeat purchasers")).toBe(0);
   });
 });

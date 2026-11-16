@@ -94,6 +94,7 @@ export function isProviderPaid(r: CommandRecord) {
     d["verified_payment_status"] === "Paid" &&
     d["provider_confirmed"] === true &&
     String(d["transaction_reference"] ?? d["payment_reference"] ?? "").trim().length > 0 &&
+    (d["simulated_payment_status"] === undefined || d["simulated_payment_status"] === null) &&
     !simulatedKeys.some((k) => d[k] === true || d[k] === "true")
   );
 }
