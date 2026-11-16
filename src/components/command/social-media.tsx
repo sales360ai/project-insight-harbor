@@ -127,6 +127,12 @@ export function SocialMediaPage() {
   const trendsBusy = useRef(false);
   const sessionVersion = useRef(0);
   const [tab, setTab] = useState<SocialTab>("Create Content");
+  const [mode, setMode] = useState<"own" | "ai">("ai");
+  const startOwn = () => {
+    setMode("own");
+    setDraft((d) => d.source === "Your own content" ? d : { ...d, id: crypto.randomUUID(), title: "", hook: "", captions: Object.fromEntries(channels.map((c) => [c, ""])) as Draft["captions"], cta: "", hashtags: "", source: "Your own content", revision: d.revision + 1 });
+    setError("");
+  };
   const [brief, setBrief] = useState<Brief>(initialBrief);
   const [draft, setDraft] = useState<Draft>(() => sampleDraft(initialBrief, "walkthrough-draft"));
   const [selected, setSelected] = useState<Channel[]>(["Facebook", "Instagram"]);
@@ -218,7 +224,9 @@ export function SocialMediaPage() {
       const result = await generateFn({ data: parsed.data });
       if (version !== sessionVersion.current) return;
       if (!result.ok) { setError(result.error); return; }
-      setDraft(d => d.id !== originalId || d.revision !== originalRevision ? d : { ...result.content, id: crypto.randomUUID(), revision: 1, source: "AI-generated content" });
+      if (mode === "own") {
+        setDraft(d => d.id !== originalId || d.revision !== originalRevision ? d : { ...d, hook: d.hook || result.content.hook, captions: result.content.captions, cta: d.cta || result.content.cta, hashtags: result.content.hashtags, revision: d.revision + 1 });
+      } else setDraft(d => d.id !== originalId || d.revision !== originalRevision ? d : { ...result.content, id: crypto.randomUUID(), revision: 1, source: "AI-generated content" });
       setNotice("OpenAI generation finished. Edits made while generating are preserved; otherwise the new draft is ready for review.");
     } catch { if (version === sessionVersion.current) setError("Generation unavailable. Check staff sign-in and required two-step verification. Your edits are preserved."); }
     finally { requestBusy.current = false; setGenerating(false); }
@@ -438,6 +446,75 @@ export function SocialMediaPage() {
         onChange={(e) => uploadFiles(e.target.files, true)}
       />
       {tab === "Create Content" && (
+        <div role="radiogroup" aria-label="Content source" className="mb-6 grid gap-3 sm:grid-cols-2">
+          {([["own", "My content", "Upload a poster or video you already have and write or generate the caption."], ["ai", "Create content", "Give a topic and let AI write the post and creative."]] as const).map(([k, label, hint]) => (
+            <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => (k === "own" ? startOwn() : setMode("ai"))} className={`rounded-xl border p-4 text-left transition ${mode === k ? "border-primary bg-primary/10" : "bg-card hover:border-primary/40"}`}>
+              <span className="block font-display text-base font-bold">{label}</span>
+              <span className="mt-1 block text-sm text-muted-foreground">{hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === "Create Content" && mode === "own" && (
+        <div className="grid min-w-0 gap-7 xl:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.4fr)]">
+          <section className="min-w-0 space-y-5">
+            <h2 className="font-display text-xl font-bold">Your media</h2>
+            <Button variant="outline" className="w-full" onClick={() => { replaceTarget.current = null; upload.current?.click(); }}>
+              <ImagePlus />
+              Upload poster or video
+            </Button>
+            <p className="text-xs text-muted-foreground">Images or MP4 up to 50 MB. Uploads are attached to this post.</p>
+            {attachments.length ? (
+              <div className="grid grid-cols-2 gap-3">
+                {attachments.map((a) => (
+                  <div key={a.id} className="min-w-0 space-y-2">
+                    <AssetPreview asset={a} />
+                    <Button size="sm" variant="ghost" onClick={() => setAttached((x) => x.filter((i) => i !== a.id))}>Remove</Button>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-sm text-muted-foreground">No media attached yet.</p>}
+            <Field label="What is this post about?" value={brief.topic} onChange={(v) => briefEdit("topic", v)} />
+            <Field label="Target audience" value={brief.audience} onChange={(v) => briefEdit("audience", v)} type="textarea" />
+            <p className="text-xs font-semibold">Platforms</p>
+            <div className="flex flex-wrap gap-4">
+              {channels.map((c) => (
+                <label key={c} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" aria-label={c} checked={selected.includes(c)} onChange={() => toggleChannel(c)} />
+                  {c}
+                </label>
+              ))}
+            </div>
+            <Button disabled={generating || !workspace || !user} onClick={generate} className="w-full">
+              {generating ? "Writing captions…" : "Generate captions with AI"}
+            </Button>
+            <p className="text-xs text-muted-foreground">Optional. Your title and media stay as they are; you can also type captions yourself.</p>
+          </section>
+          <section className="min-w-0 space-y-5 border-t pt-6 xl:border-l xl:border-t-0 xl:pl-7 xl:pt-0">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-xl font-bold">Post details</h2>
+              <span className="rounded-md bg-ai-soft px-3 py-1.5 text-xs text-ai">{draft.source}</span>
+            </div>
+            <Field label="Title" value={draft.title} onChange={(v) => edit("title", v)} />
+            <Field label="Hook / headline" value={draft.hook} onChange={(v) => edit("hook", v)} />
+            {channels.filter((c) => selected.includes(c)).map((c) => (
+              <Field key={c} label={`${c} caption`} value={draft.captions[c]} onChange={(v) => captionEdit(c, v)} type="textarea" />
+            ))}
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Call to action" value={draft.cta} onChange={(v) => edit("cta", v)} />
+              <Field label="Hashtags" value={draft.hashtags} onChange={(v) => edit("hashtags", v)} />
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="outline" onClick={save}><Save />Save draft</Button>
+              <Button onClick={() => { if (!attachments.length) { setError("Upload a poster or video first."); return; } setTab("Posting"); }}>
+                Continue to Posting
+                <ArrowRight />
+              </Button>
+            </div>
+          </section>
+        </div>
+      )}
+      {tab === "Create Content" && mode === "ai" && (
         <div className="grid min-w-0 gap-7 xl:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.4fr)]">
           <section className="min-w-0 space-y-5">
             <h2 className="font-display text-xl font-bold">Content brief</h2>

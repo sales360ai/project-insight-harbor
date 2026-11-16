@@ -31,7 +31,7 @@ export type Draft = {
   script: string;
   shots: string;
   videoPrompt: string;
-  source: "Sample content" | "AI-generated content";
+  source: "Sample content" | "AI-generated content" | "Your own content";
   revision: number;
 };
 export type Media = {
