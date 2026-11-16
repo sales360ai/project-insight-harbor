@@ -583,8 +583,16 @@ export function SocialMediaPage() {
                 />
               </>
             )}
+            {brief.type !== "Poster" && attachments.filter((a) => a.source === "AI generated").slice(-1).map((a) => (
+              <div key={a.id} className="max-w-xs"><AssetPreview asset={a} /></div>
+            ))}
             <p className="text-xs text-muted-foreground">{attachments.length} media attached</p>
             <div className="flex flex-wrap gap-3">
+              {brief.type !== "Poster" && (
+                <Button onClick={makePoster} disabled={posterBusy}>
+                  {posterBusy ? "Generating poster…" : "Generate poster with AI"}
+                </Button>
+              )}
               <Button variant="outline" onClick={save}>
                 <Save />
                 Save draft
