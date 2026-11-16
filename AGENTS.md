@@ -25,3 +25,4 @@
 
 - Orders/payments and quotation/proposal presentations share existing record modules and actions; dedicated browser-safe sales layouts distinguish documents without introducing new storage or permission domains.
 - Social Media walkthrough state stays local to the mounted page and uses no operational record or permission domain; sample analytics are separate from simulated channel activity, and live text requires an existing direct OpenAI connection.
+- Social Media uses authenticated active-staff/AAL2-checked functions and a separate direct OpenAI Responses helper for structured drafts and cited research; only verified dated search sources appear as current topics, avoiding fabricated popularity or changes to operational AI calls.

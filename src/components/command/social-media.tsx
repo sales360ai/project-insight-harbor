@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { generateSocialContent, findSocialTrends } from "@/lib/social-ai.functions";
+import { generationSchema, trendInputSchema, type TrendTopic } from "@/lib/social-ai-model";
+import { SocialPreview as Preview, platformIcons } from "./social-preview";
 import {
   CalendarDays,
   Check,
@@ -94,41 +98,18 @@ function AssetPreview({ asset }: { asset: Media }) {
     />
   );
 }
-function Preview({
-  channel,
-  account,
-  caption,
-  media,
-}: {
-  channel: Channel;
-  account: Account | undefined;
-  caption: string;
-  media: Media[];
-}) {
-  const Icon = channel === "Facebook" ? Facebook : Instagram;
-  return (
-    <article className="min-w-0 rounded-lg border bg-card p-5">
-      <div className="mb-4 flex items-center gap-3">
-        <Icon className="text-primary" size={22} />
-        <div className="min-w-0">
-          <h3 className="break-words text-sm font-semibold">
-            {account?.name || "No demo account"}
-          </h3>
-          <p className="text-xs text-muted-foreground">{channel} preview, not sent</p>
-        </div>
-      </div>
-      {media.map(asset => <div key={asset.id} className="mt-3"><AssetPreview asset={asset}/></div>)}
-      <p className="mt-4 whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">
-        {caption || "No caption yet"}
-      </p>
-      {media.length > 1 && (
-        <p className="mt-3 text-xs text-muted-foreground">{media.length} attachments</p>
-      )}
-    </article>
-  );
-}
 export function SocialMediaPage() {
   const { workspace, user } = useWorkspace();
+  const generateFn = useServerFn(generateSocialContent);
+  const trendsFn = useServerFn(findSocialTrends);
+  const [generating, setGenerating] = useState(false);
+  const [findingTrends, setFindingTrends] = useState(false);
+  const [services, setServices] = useState("Ecommerce Sales Cloud: ecommerce sales operations, customer conversations, CRM and follow-up automation");
+  const [trends, setTrends] = useState<TrendTopic[]>([]);
+  const [trendsChecked, setTrendsChecked] = useState("");
+  const requestBusy = useRef(false);
+  const trendsBusy = useRef(false);
+  const sessionVersion = useRef(0);
   const [tab, setTab] = useState<SocialTab>("Create Content");
   const [brief, setBrief] = useState<Brief>(initialBrief);
   const [draft, setDraft] = useState<Draft>(() => sampleDraft(initialBrief, "walkthrough-draft"));
@@ -163,12 +144,16 @@ export function SocialMediaPage() {
   const previousUser = useRef(user?.id);
   useEffect(
     () => () => {
+      sessionVersion.current += 1;
       urls.current.forEach((url) => URL.revokeObjectURL(url));
     },
     [],
   );
   useEffect(() => {
     if (previousUser.current !== user?.id) {
+      sessionVersion.current += 1;
+      setTrends([]);
+      setTrendsChecked("");
       setDraft(sampleDraft(initialBrief, "walkthrough-draft"));
       setPosts([]);
       setMedia(sampleMedia);
@@ -203,6 +188,38 @@ export function SocialMediaPage() {
     setDraft(sampleDraft(brief, crypto.randomUUID()));
     setError("");
     setNotice("Sample content loaded. Not AI-generated.");
+  };
+  const generate = async () => {
+    if (requestBusy.current) return;
+    const parsed = generationSchema.safeParse({ brief, channels: selected });
+    if (!parsed.success) { setError("Enter a topic (up to 300 characters), audience (up to 600), and select at least one platform. Keep optional fields short."); return; }
+    const version = sessionVersion.current;
+    const originalRevision = draft.revision;
+    const originalId = draft.id;
+    requestBusy.current = true;
+    setGenerating(true); setError("");
+    try {
+      const result = await generateFn({ data: parsed.data });
+      if (version !== sessionVersion.current) return;
+      if (!result.ok) { setError(result.error); return; }
+      setDraft(d => d.id !== originalId || d.revision !== originalRevision ? d : { ...result.content, id: crypto.randomUUID(), revision: 1, source: "AI-generated content" });
+      setNotice("OpenAI generation finished. Edits made while generating are preserved; otherwise the new draft is ready for review.");
+    } catch { if (version === sessionVersion.current) setError("Generation unavailable. Check staff sign-in and required two-step verification. Your edits are preserved."); }
+    finally { requestBusy.current = false; setGenerating(false); }
+  };
+  const refreshTrends = async () => {
+    if (trendsBusy.current) return;
+    const parsed = trendInputSchema.safeParse({ services });
+    if (!parsed.success) { setError("Describe your services in 3–1,000 characters."); return; }
+    const version = sessionVersion.current;
+    trendsBusy.current = true; setFindingTrends(true); setError("");
+    try {
+      const result = await trendsFn({ data: parsed.data });
+      if (version !== sessionVersion.current) return;
+      if (!result.ok) { setError(result.error); return; }
+      setTrends(result.topics); setTrendsChecked(result.checkedAt);
+    } catch { if (version === sessionVersion.current) setError("Live research unavailable. Check staff sign-in and required two-step verification."); }
+    finally { trendsBusy.current = false; setFindingTrends(false); }
   };
   const save = () => setNotice("Draft saved in this demo session — not published.");
   const validateChannels = () => {
@@ -457,11 +474,11 @@ export function SocialMediaPage() {
                 </div>
               </div>
             </details>
-            <Button disabled className="w-full">
-              Generate content
+            <Button disabled={generating || !workspace || !user} onClick={generate} className="w-full">
+              {generating ? "Generating content…" : "Generate content"}
             </Button>
             <p className="text-xs text-muted-foreground">
-              Live text generation unavailable: no configured OpenAI connection.
+              {!workspace || !user ? "Sign in as staff for live OpenAI generation." : "GPT-5.4 mini, live OpenAI text"}
             </p>
             <Button onClick={loadSample} variant="outline" className="w-full">
               <FileText size={16} />
@@ -472,7 +489,7 @@ export function SocialMediaPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-display text-xl font-bold">Editable draft</h2>
               <span className="rounded-md bg-ai-soft px-3 py-1.5 text-xs text-ai">
-                Sample content
+                {draft.source}
               </span>
             </div>
             <Field label="Hook / headline" value={draft.hook} onChange={(v) => edit("hook", v)} />
@@ -699,12 +716,8 @@ export function SocialMediaPage() {
                   checked={selected.includes(c)}
                   onChange={() => toggleChannel(c)}
                 />
-                {c === "Facebook" ? (
-                  <Facebook className="text-primary" />
-                ) : (
-                  <Instagram className="text-primary" />
-                )}
-                <div>
+                {(() => { const Icon = platformIcons[c]; return <Icon className="shrink-0 text-primary"/>; })()}
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <span className="text-sm font-semibold">{c}</span>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {accounts[c]?.name || "No demo account"}
@@ -785,7 +798,7 @@ export function SocialMediaPage() {
               </div>
             </section>
             <aside className="min-w-0">
-              <div className="mb-4 flex gap-2">
+              <div className="mb-4 flex flex-wrap gap-2">
                 {channels.map((c) => (
                   <Button
                     size="sm"
@@ -798,6 +811,7 @@ export function SocialMediaPage() {
                 ))}
               </div>
               <Preview
+                key={previewChannel}
                 channel={previewChannel}
                 account={accounts[previewChannel]}
                 caption={postCaption(draft, previewChannel)}
@@ -991,11 +1005,7 @@ export function SocialMediaPage() {
           {channels.map((c) => (
             <article key={c} className="min-w-0 rounded-lg border bg-card p-6">
               <div className="mb-5 flex items-center gap-3">
-                {c === "Facebook" ? (
-                  <Facebook size={28} className="text-primary" />
-                ) : (
-                  <Instagram size={28} className="text-primary" />
-                )}
+                {(() => { const Icon = platformIcons[c]; return <Icon size={28} className="shrink-0 text-primary"/>; })()}
                 <h2 className="font-display text-xl font-bold">{c}</h2>
               </div>
               <p className="text-sm font-semibold">{accounts[c]?.name || "No account selected"}</p>
@@ -1050,6 +1060,24 @@ export function SocialMediaPage() {
           ))}
         </div>
       )}
+      {tab === "Trending" && <section className="min-w-0 space-y-6">
+        <div className="max-w-3xl space-y-4">
+          <h2 className="font-display text-xl font-bold">Service-related trends</h2>
+          <Field label="Our services" value={services} onChange={setServices} type="textarea"/>
+          <Button onClick={refreshTrends} disabled={findingTrends || !workspace || !user}>{findingTrends ? "Researching current topics…" : "Find current trends"}</Button>
+          <p className="text-xs text-muted-foreground">Recent web coverage, last 30 days. Sources and content opportunities are separate; platform popularity and viral metrics are not available.</p>
+          {trendsChecked && <p className="text-xs text-muted-foreground">Last checked: {indiaTime(trendsChecked)}</p>}
+        </div>
+        {!trends.length && <p className="text-sm text-muted-foreground">{trendsChecked ? "No recent dated sources could be verified for these services. No trends have been invented." : "No live research loaded yet."}</p>}
+        <div className="grid gap-5 lg:grid-cols-2">{trends.map(t => <article key={t.sourceUrl + t.title} className="min-w-0 space-y-4 rounded-lg border bg-card p-5 [overflow-wrap:anywhere]">
+          <h3 className="font-display text-lg font-semibold">{t.title}</h3><p className="text-sm">{t.summary}</p>
+          <div><h4 className="text-xs font-semibold">Relevance to our services</h4><p className="mt-2 text-sm">{t.relevance}</p></div>
+          <div><h4 className="text-xs font-semibold">Suggested content angle</h4><p className="mt-2 text-sm">{t.contentAngle}</p></div>
+          <a className="block text-sm text-primary underline" href={t.sourceUrl} target="_blank" rel="noopener noreferrer">{t.sourceTitle}<ExternalLink className="ml-2 inline" size={14}/></a>
+          <p className="text-xs text-muted-foreground">Published: {t.publishedAt?.slice(0, 10)}</p>
+          <Button variant="outline" onClick={() => { briefEdit("topic", t.contentAngle.slice(0, 300)); setTab("Create Content"); }}>Use topic in content brief</Button>
+        </article>)}</div>
+      </section>}
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent className="max-w-3xl">
           <DialogTitle>Confirm demo publishing</DialogTitle>

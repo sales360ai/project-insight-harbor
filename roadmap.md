@@ -61,4 +61,8 @@
 - [x] Six linked demo tabs, local drafts/media, channel-specific posting and scheduling
 - [x] Clearly separated sample analytics and demo activity
 - [x] Focused rule tests and complete desktop/mobile walkthrough
-- [ ] Live GPT-5.4 mini text generation (blocked: no configured direct OpenAI secret or connection)
+- [x] Live GPT-5.4 mini content generation using saved OpenAI secret (live structured draft verified)
+- [x] Twitter, LinkedIn and YouTube demo channels with platform-specific previews
+- [x] Sourced, current service-related Trending tab (dated citation checks; never invents absent topics)
+- [x] Focused tests and desktop/laptop/mobile sample preview verification for Social Media updates
+- [ ] Authenticated browser generation/research walkthrough (external Supabase staff session unavailable; server-side live generation verified)
