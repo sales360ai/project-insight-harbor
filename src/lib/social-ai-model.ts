@@ -29,4 +29,8 @@ export function verifiedTrends(topics: TrendTopic[], sourceUrls: string[], now: 
     const date = t.publishedAt ? Date.parse(t.publishedAt) : NaN;
     return t.sourceUrl.startsWith("https://") && sourceUrls.includes(t.sourceUrl) && Number.isFinite(date) && date >= cutoff && date <= now;
   }).slice(0, 6);
-}
+}export const posterInputSchema = z.object({
+  prompt: z.string().trim().min(1).max(4000),
+  topic: z.string().trim().min(1).max(300),
+  headline: z.string().max(300),
+}).strict();

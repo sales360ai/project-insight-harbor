@@ -54,3 +54,19 @@ export async function runSocialTrends(apiKey: string, services: string, signal?:
     return { ok: true as const, topics, checkedAt: new Date(now).toISOString() };
   } catch (error) { return { ok: false as const, error: safeFailure(error) }; }
 }
+// Direct OpenAI Images API for poster generation; returns an inline JPEG data URL (nothing stored).
+export async function runSocialPoster(apiKey: string, input: { prompt: string; topic: string; headline: string }, signal?: AbortSignal) {
+  try {
+    const prompt = `Professional social media marketing poster for Korapala Pvt Ltd. Topic: ${input.topic}. ${input.headline ? `Headline text on the poster, spelled exactly: "${input.headline}". ` : ""}Creative direction: ${input.prompt}. Clean modern layout, strong hierarchy, legible typography, no fake logos, no invented statistics or prices.`;
+    const res = await fetch("https://api.openai.com/v1/images/generations", {
+      method: "POST", ...(signal ? { signal } : {}),
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gpt-image-2.5-sunburst", prompt, size: "1024x1536", quality: "medium", output_format: "jpeg", n: 1 }),
+    });
+    if (!res.ok) return { ok: false as const, error: safeFailure({ statusCode: res.status }) };
+    const json = await res.json() as { data?: { b64_json?: string }[] };
+    const b64 = json.data?.[0]?.b64_json;
+    if (!b64) return { ok: false as const, error: "OpenAI returned no poster image." };
+    return { ok: true as const, url: `data:image/jpeg;base64,${b64}` };
+  } catch (error) { return { ok: false as const, error: safeFailure(error) }; }
+}

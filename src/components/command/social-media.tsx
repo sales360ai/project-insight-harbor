@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { generateSocialContent, findSocialTrends } from "@/lib/social-ai.functions";
+import { generateSocialContent, findSocialTrends, generateSocialPoster } from "@/lib/social-ai.functions";
 import { generationSchema, trendInputSchema, type TrendTopic } from "@/lib/social-ai-model";
 import { SocialPreview as Preview, platformIcons } from "./social-preview";
 import {
@@ -102,6 +102,22 @@ export function SocialMediaPage() {
   const { workspace, user } = useWorkspace();
   const generateFn = useServerFn(generateSocialContent);
   const trendsFn = useServerFn(findSocialTrends);
+  const posterFn = useServerFn(generateSocialPoster);
+  const [posterBusy, setPosterBusy] = useState(false);
+  const makePoster = async () => {
+    if (posterBusy) return;
+    const prompt = draft.imagePrompt.trim() || `${brief.topic} for ${brief.audience}`;
+    setPosterBusy(true); setError(""); setNotice("Generating poster with OpenAI. This can take up to a minute.");
+    try {
+      const r = await posterFn({ data: { prompt: prompt.slice(0, 4000), topic: brief.topic.slice(0, 300) || "Social post", headline: (draft.posterCopy || draft.hook).slice(0, 300) } });
+      if (!r.ok) { setNotice(""); setError(r.error); return; }
+      const id = crypto.randomUUID();
+      setMedia((m) => [...m, { id, name: `AI poster: ${brief.topic}`.slice(0, 80), kind: "image", url: r.url, source: "AI generated" }]);
+      setAttached((a) => [...a, id]);
+      setNotice("AI poster generated and attached.");
+    } catch { setNotice(""); setError("Poster generation failed. Your draft is unchanged."); }
+    finally { setPosterBusy(false); }
+  };
   const [generating, setGenerating] = useState(false);
   const [findingTrends, setFindingTrends] = useState(false);
   const [services, setServices] = useState("Ecommerce Sales Cloud: ecommerce sales operations, customer conversations, CRM and follow-up automation");
@@ -618,7 +634,10 @@ export function SocialMediaPage() {
             </div>
           </div>
           <div className="mb-6 flex flex-wrap gap-3">
-            <Button onClick={() => upload.current?.click()}>
+            <Button onClick={makePoster} disabled={posterBusy}>
+              {posterBusy ? "Generating poster…" : "Generate poster with AI"}
+            </Button>
+            <Button variant="outline" onClick={() => upload.current?.click()}>
               <Upload />
               Upload media
             </Button>

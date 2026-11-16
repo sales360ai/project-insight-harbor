@@ -39,7 +39,7 @@ export type Media = {
   name: string;
   kind: "image" | "video";
   url: string;
-  source: "Sample media" | "Uploaded media";
+  source: "Sample media" | "Uploaded media" | "AI generated";
   cover?: string;
 };
 export type Account = { name: string; url: string };
