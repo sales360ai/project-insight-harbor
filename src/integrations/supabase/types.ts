@@ -570,6 +570,10 @@ export type Database = {
         Args: { _id: string; _mapping?: Json }
         Returns: undefined
       }
+      command_queue_retention_review_test: {
+        Args: { _channel: string; _demo: boolean }
+        Returns: Json
+      }
       command_quote_action: {
         Args: { _action: string; _id: string }
         Returns: string
@@ -581,6 +585,10 @@ export type Database = {
       command_redact: { Args: { _value: Json }; Returns: Json }
       command_retention_review_test: {
         Args: { _channel: string; _demo: boolean }
+        Returns: Json
+      }
+      command_sales_recovery_staff_review_test: {
+        Args: { _demo: boolean; _opportunity_id: string }
         Returns: Json
       }
       command_sales_recovery_test: {
