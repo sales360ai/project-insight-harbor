@@ -546,6 +546,14 @@ export function SocialMediaPage() {
                   onChange={(v) => edit("imagePrompt", v)}
                   type="textarea"
                 />
+                <div className="flex flex-wrap gap-3">
+                  <Button onClick={makePoster} disabled={posterBusy}>
+                    {posterBusy ? "Generating poster…" : "Generate poster with AI"}
+                  </Button>
+                </div>
+                {attachments.filter((a) => a.source === "AI generated").slice(-1).map((a) => (
+                  <div key={a.id} className="max-w-xs"><AssetPreview asset={a} /></div>
+                ))}
               </>
             )}
             {brief.type === "Short video" && (
