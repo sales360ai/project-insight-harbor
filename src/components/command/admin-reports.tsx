@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import type { CommandRecord } from "@/lib/command-model";
 import {
   buildMetrics,
+  salesHeadSummary,
+  summaryPopulation,
   reportRows,
   reportCategories,
   defaultReportFilter,
@@ -32,6 +34,10 @@ export function ReportsView({
   const auditExport = useServerFn(logSensitiveExport);
   const rows = useMemo(() => reportRows(records, filters), [records, filters]);
   const metrics = useMemo(() => buildMetrics(rows, stalledDays), [rows, stalledDays]);
+  const summary = useMemo(
+    () => salesHeadSummary(summaryPopulation(rows, test), stalledDays),
+    [rows, test, stalledDays],
+  );
   const shown = dictionary ? metrics : metrics.filter((m) => m.category === category);
   const refreshed = rows
     .map((r) => r.updated_at)
@@ -189,6 +195,56 @@ export function ReportsView({
               </Link>
             </Button>
           </div>
+          <section className="panel mb-8 p-5" aria-labelledby="sales-head-summary">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="sales-head-summary" className="text-sm font-semibold">
+                Sales Head Summary{test ? ", Sample preview" : ""}
+              </h2>
+              <p className="text-xs text-muted-foreground">As of {summary.asOf}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {(
+                [
+                  ["Open opportunities", summary.openOpportunities],
+                  ["Overdue open tasks", summary.overdueTasks],
+                  ["Awaiting approval", summary.awaitingApproval],
+                  ["Unscheduled open tasks", summary.unscheduledTasks],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <p className="text-xs text-muted-foreground">{label}</p>
+                  <p className="mt-1 text-2xl font-semibold">{value.toLocaleString("en-IN")}</p>
+                </div>
+              ))}
+            </div>
+            <h3 className="mb-2 mt-5 text-xs font-semibold">Priority actions</h3>
+            {summary.actions.length ? (
+              <ul>
+                {summary.actions.map((a) => (
+                  <li key={`${a.reason}-${a.reference}`}>
+                    <Link
+                      to="/modules/$module"
+                      params={{ module: a.module }}
+                      search={{ q: a.reference }}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b py-3 text-xs"
+                    >
+                      <span className="min-w-0 break-words">
+                        {a.reason}, <span className="text-primary">{a.reference}</span>
+                      </span>
+                      <span className="text-muted-foreground">
+                        {a.owner}
+                        <ArrowUpRight className="ml-2 inline" size={12} />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-3 text-xs text-muted-foreground">
+                No overdue tasks, waiting approvals or stalled opportunities in this view.
+              </p>
+            )}
+          </section>
           <Tabs tabs={reportCategories} active={category} onChange={setCategory} />
           <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {shown.map((m) => (

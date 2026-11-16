@@ -74,7 +74,7 @@ export function reportRows(records: CommandRecord[], f: ReportFilter) {
             (o) =>
               o.module === "orders" &&
               o.customer_key === r.customer_key &&
-              detailsOf(o)["verified_payment_status"] === "Paid",
+              isProviderPaid(o),
           )) ||
         (f.segment === "Qualified leads" &&
           records.some(
@@ -85,6 +85,115 @@ export function reportRows(records: CommandRecord[], f: ReportFilter) {
   });
 }
 const insufficient = "Insufficient data to calculate this metric.";
+const simulatedKeys = ["simulated", "is_simulated", "payment_simulated", "simulated_payment"];
+/** Provider-confirmed Paid evidence only; any simulated flag disqualifies the row. */
+export function isProviderPaid(r: CommandRecord) {
+  const d = detailsOf(r);
+  return (
+    r.module === "orders" &&
+    d["verified_payment_status"] === "Paid" &&
+    d["provider_confirmed"] === true &&
+    String(d["transaction_reference"] ?? d["payment_reference"] ?? "").trim().length > 0 &&
+    !simulatedKeys.some((k) => d[k] === true || d[k] === "true")
+  );
+}
+const deadQuote = ["Cancelled", "Rejected", "Superseded", "Expired"];
+const opportunityOf = (r: CommandRecord) =>
+  String(r.related_record_id ?? detailsOf(r)["opportunity_id"] ?? "") || null;
+/** Completed meetings with outcome whose opportunity+customer has a live quotation. */
+export function meetingToQuote(records: CommandRecord[]): string {
+  const meetings = records.filter(
+    (r) =>
+      r.module === "appointments" &&
+      r.status === "Completed" &&
+      String(detailsOf(r)["outcome_reason"] ?? detailsOf(r)["outcome"] ?? "").trim() &&
+      opportunityOf(r) &&
+      r.customer_key,
+  );
+  if (!meetings.length) return insufficient;
+  const quotes = records.filter((r) => r.module === "quotations" && !deadQuote.includes(r.status));
+  const hit = meetings.filter((m) =>
+    quotes.some((q) => opportunityOf(q) === opportunityOf(m) && q.customer_key === m.customer_key),
+  ).length;
+  return `${((hit / meetings.length) * 100).toFixed(1)}%`;
+}
+export type SummaryAction = {
+  reason: string;
+  reference: string;
+  owner: string;
+  module: string;
+  rank: number;
+  at: number;
+};
+export type SalesHeadSummary = {
+  openOpportunities: number;
+  overdueTasks: number;
+  awaitingApproval: number;
+  unscheduledTasks: number;
+  actions: SummaryAction[];
+  asOf: string;
+};
+/** Population for the summary: staff sees Test non-demo, sample sees Test demo. */
+export function summaryPopulation(records: CommandRecord[], sample: boolean) {
+  return records.filter((r) => r.environment === "Test" && r.is_demo === sample);
+}
+export function salesHeadSummary(
+  records: CommandRecord[],
+  stalledDays = 14,
+  asOf: Date = new Date(),
+): SalesHeadSummary {
+  const now = asOf.getTime();
+  const due = (r: CommandRecord) => (r.due_at ? new Date(r.due_at).getTime() : NaN);
+  const openTask = (r: CommandRecord) =>
+    r.module === "tasks" && !["Completed", "Cancelled"].includes(r.status);
+  const overdue = records.filter((r) => openTask(r) && !Number.isNaN(due(r)) && due(r) < now);
+  const unscheduled = records.filter((r) => openTask(r) && !r.due_at);
+  const opps = records.filter((r) => r.module === "pipeline" && !["Won", "Lost"].includes(r.status));
+  const pending = records.filter(
+    (r) =>
+      r.module === "approvals" &&
+      r.status === "Awaiting approval" &&
+      !["Approved", "Rejected"].includes(r.approval_state),
+  );
+  const seen = new Set<string>();
+  const approvals = pending
+    .slice()
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.reference.localeCompare(b.reference))
+    .filter((r) => {
+      const k = r.related_record_id ? `rel:${r.related_record_id}` : `req:${r.id}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  const stalledMs = stalledDays * 86400000;
+  const row = (r: CommandRecord, reason: string, rank: number, at: number): SummaryAction => ({
+    reason,
+    reference: r.reference,
+    owner: r.owner_name?.trim() && r.owner_name !== "Unassigned" ? r.owner_name : "Unassigned",
+    module: r.module,
+    rank,
+    at,
+  });
+  const actions: SummaryAction[] = [
+    ...overdue.map((r) => row(r, "Overdue task", 0, due(r))),
+    ...approvals.map((r) => row(r, "Awaiting approval", 1, new Date(r.created_at).getTime())),
+    ...opps.flatMap((r) => {
+      if (!Number.isNaN(due(r)) && due(r) < now) return [row(r, "Next action overdue", 2, due(r))];
+      const changed = new Date(r.stage_changed_at).getTime();
+      return now - changed > stalledMs ? [row(r, `Stalled over ${stalledDays} days`, 3, changed)] : [];
+    }),
+  ]
+    .sort((a, b) => a.rank - b.rank || a.at - b.at || a.reference.localeCompare(b.reference))
+    .slice(0, 6);
+  return {
+    openOpportunities: opps.length,
+    overdueTasks: overdue.length,
+    awaitingApproval: approvals.length,
+    unscheduledTasks: unscheduled.length,
+    actions,
+    asOf: asOf.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) + " IST",
+  };
+}
 export type Metric = {
   name: string;
   meaning: string;
@@ -103,7 +212,7 @@ export function buildMetrics(records: CommandRecord[], stalledDays = 14): Metric
     tasks = by("tasks"),
     appts = by("appointments"),
     quotes = by("quotations");
-  const paid = orders.filter((r) => detailsOf(r)["verified_payment_status"] === "Paid");
+  const paid = orders.filter(isProviderPaid);
   const knownCurrency = (rs: CommandRecord[]) =>
     new Set(rs.map((r) => String(detailsOf(r)["currency"] ?? "INR"))).size <= 1;
   const total = (rs: CommandRecord[]) =>
@@ -202,9 +311,10 @@ export function buildMetrics(records: CommandRecord[], stalledDays = 14): Metric
     metric(
       "Sales conversion",
       "Meeting → quotation",
-      conversion(appts, quotes),
-      "Meeting customers with quotation / meeting customers",
+      meetingToQuote([...appts, ...quotes]),
+      "Completed meetings with outcome that have a live quotation on the same opportunity and customer / completed meetings with outcome",
       "Appointments / Quotations",
+      "Cancelled, rejected, superseded and expired quotations excluded; meetings without linked opportunity evidence are not counted.",
     ),
     metric(
       "Sales conversion",
@@ -268,9 +378,9 @@ export function buildMetrics(records: CommandRecord[], stalledDays = 14): Metric
       "Revenue",
       "Collected",
       total(paid),
-      "Sum orders with provider-verified Paid status",
+      "Sum orders with Paid status, provider_confirmed and a recorded payment reference",
       "WooCommerce / payment gateway",
-      "Synthetic Test rows are not real receipts; amounts are gross order amounts.",
+      "Simulated payment flags are excluded; missing payment evidence is unavailable, not zero. Synthetic Test rows are not real receipts; amounts are gross order amounts.",
     ),
     metric(
       "Revenue",
@@ -287,8 +397,9 @@ export function buildMetrics(records: CommandRecord[], stalledDays = 14): Metric
       paid.length && knownCurrency(paid)
         ? paid.reduce((s, r) => s + r.amount, 0) / paid.length
         : insufficient,
-      "Collected order amount / paid orders",
+      "Provider-confirmed paid order amount / provider-confirmed paid orders",
       "WooCommerce",
+      "Simulated payments excluded; mixed currencies are unavailable.",
     ),
     metric(
       "Retention",
@@ -296,7 +407,7 @@ export function buildMetrics(records: CommandRecord[], stalledDays = 14): Metric
       Array.from(new Set(paid.map((r) => r.customer_key).filter(Boolean))).filter(
         (k) => paid.filter((r) => r.customer_key === k).length > 1,
       ).length,
-      "Customers with more than one verified paid order",
+      "Customers with more than one provider-confirmed paid order (simulated excluded)",
       "WooCommerce / Customers",
     ),
     metric(
