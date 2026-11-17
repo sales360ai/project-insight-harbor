@@ -17,7 +17,23 @@ import { useServerFn } from "@tanstack/react-start";
 import { logSensitiveExport } from "@/lib/admin.functions";
 import { toast } from "sonner";
 import { VirtualList, Tabs } from "./admin-common";
+import { useWorkspace } from "./workspace";
+import { isAggregateViewer } from "@/lib/reporting-viewer-model";
+import { ReportingViewer } from "./reporting-viewer";
 export function ReportsView({
+  ...props
+}: {
+  records: CommandRecord[];
+  test: boolean;
+  dictionary?: boolean;
+  stalledDays?: number;
+}) {
+  const { user, workspace } = useWorkspace();
+  if (user && isAggregateViewer(workspace?.roles ?? [], props.test))
+    return <ReportingViewer key={user.id} />;
+  return <RecordReportsView {...props} />;
+}
+function RecordReportsView({
   records,
   test,
   dictionary = false,
