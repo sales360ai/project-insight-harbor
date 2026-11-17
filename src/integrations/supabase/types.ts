@@ -583,6 +583,10 @@ export type Database = {
         Returns: Json
       }
       command_redact: { Args: { _value: Json }; Returns: Json }
+      command_reporting_viewer_test: {
+        Args: { _from?: string; _to?: string }
+        Returns: Json
+      }
       command_retention_review_test: {
         Args: { _channel: string; _demo: boolean }
         Returns: Json
