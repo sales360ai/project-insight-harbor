@@ -54,6 +54,7 @@
 - [ ] Automated routing, quiet-hours execution and provider-dependent sales-rule sample tests (automation/provider connections unavailable)
 
 # Targeted sales layouts
+- [x] Distinguish each sales record pop-up and verify all layouts, scrolling and keyboard behavior across themes and screen sizes
 - [x] Distinct orders, payments, quotations, proposals and task presentations using existing records and actions
 - [x] Verify commercial popups and layouts on desktop and mobile
 

@@ -321,3 +321,13 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); width:18
 .commercial-dialog { grid-template-rows:auto; align-content:start; }
 .commercial-dialog section, .commercial-dialog aside, .commercial-dialog dl { min-width:0; }
 .commercial-dialog button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+
+/* Sales pop-ups keep their identity and close control visible while details scroll. */
+.command-dialog.sales-record-dialog { display:flex; flex-direction:column; gap:0; padding:0; overflow:hidden; }
+.sales-record-header { flex:none; padding:24px; background:var(--surface); border-bottom:1px solid var(--border); }
+.sales-record-scroll { min-height:0; min-width:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; padding:24px; display:flex; flex-direction:column; gap:24px; }
+.sales-record-scroll section, .sales-record-scroll aside, .sales-record-scroll dl { min-width:0; }
+.sales-record-scroll button { max-width:100%; white-space:normal; overflow-wrap:anywhere; flex-shrink:0; }
+.sales-record-scroll button > span:first-child { min-width:0; }
+.sales-record-scroll .status-badge { white-space:normal; }
+@media(max-width:767px){ .sales-record-header{padding:20px 18px;} .sales-record-scroll{padding:20px 18px;} }
