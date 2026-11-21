@@ -1,4 +1,4 @@
-export const channels = ["Facebook", "Instagram", "Twitter", "LinkedIn", "YouTube"] as const;
+export const channels = ["Facebook", "Instagram", "Twitter", "LinkedIn", "YouTube", "Google Business"] as const;
 export type Channel = (typeof channels)[number];
 export const socialTabs = [
   "Create Content",
@@ -8,6 +8,7 @@ export const socialTabs = [
   "Reports & Analysis",
   "Channels",
   "Trending",
+  "Networking",
 ] as const;
 export type SocialTab = (typeof socialTabs)[number];
 export type Brief = {
@@ -88,6 +89,7 @@ export const sampleAccounts: Record<Channel, Account> = {
   Twitter: { name: "Ecommerce Sales Cloud", url: "https://x.com/" },
   LinkedIn: { name: "Ecommerce Sales Cloud", url: "https://www.linkedin.com/" },
   YouTube: { name: "Ecommerce Sales Cloud", url: "https://www.youtube.com/" },
+  "Google Business": { name: "Ecommerce Sales Cloud", url: "https://business.google.com/" },
 };
 export function sampleDraft(brief: Brief, id: string): Draft {
   const topic = brief.topic.trim() || initialBrief.topic;
@@ -100,6 +102,7 @@ export function sampleDraft(brief: Brief, id: string): Draft {
       Instagram: `From first hello to the next order — make every conversation count with ${topic}. A fresh perspective for ${brief.audience || initialBrief.audience}.`,
       Twitter: `${topic}: clearer conversations, timely follow-ups, better sales visibility. See your customer journey in one workspace.`,
       LinkedIn: `Growing teams need a clear view of customer conversations and follow-ups. Explore how ${topic} supports ${brief.audience || initialBrief.audience} with connected sales operations.`,
+      "Google Business": `Visit or contact us to see ${topic} in action. We help ${brief.audience || initialBrief.audience} manage conversations, follow-ups and sales in one place.`,
       YouTube: `Inside ${topic}: a walkthrough of customer conversations, follow-ups and sales visibility for ${brief.audience || initialBrief.audience}.`,
     },
     cta: brief.cta || "Book a walkthrough",

@@ -3,7 +3,7 @@ export type CommandRecord = Database['public']['Tables']['command_records']['Row
 export const navGroups = [
  ['Overview', [['dashboard','Main Dashboard','LayoutDashboard']]],
  ['Sales Operations', [['leads','Leads & Enquiries','Contact'],['customers','Customers (Customer360)','Users'],['pipeline','Sales Pipeline','ChartNoAxesCombined'],['tasks','Tasks & Follow-ups','ListTodo'],['appointments','Appointments','CalendarDays'],['quotations','Quotations & Proposals','FileText'],['orders','Orders & Payments','ShoppingBag'],['products','Products & Services','Package'],['approvals','Approvals','ShieldCheck']]],
- ['Communication', [['inbox','Unified Inbox','MessagesSquare'],['campaigns','Campaigns & Segments','Megaphone'],['templates','Message Templates','PanelsTopLeft'],['calls','Calls & Sales Mentor','Phone'],['social-media','Social Media','Share2']]],
+ ['Communication', [['inbox','Unified Inbox','MessagesSquare'],['campaigns','Campaigns & Segments','Megaphone'],['outreach','Outreach','Send'],['templates','Message Templates','PanelsTopLeft'],['calls','Calls & Sales Mentor','Phone'],['social-media','Social Media','Share2']]],
  ['After-Sales Operations', [['support','Customer Support','Headphones'],['retention','Retention & Win-back','HeartHandshake']]],
  ['AI & Business Knowledge', [['ai','AI Roles & Controls','Sparkles'],['knowledge','Knowledge Centre','BookOpen']]],
  ['Insights', [['revenue','Revenue Intelligence','TrendingUp'],['reports','Reports & Analytics','ChartColumn']]],

@@ -67,3 +67,5 @@
 - [x] Sourced, current service-related Trending tab (dated citation checks; never invents absent topics)
 - [x] Focused tests and desktop/laptop/mobile sample preview verification for Social Media updates
 - [ ] Authenticated browser generation/research walkthrough (external Supabase staff session unavailable; server-side live generation verified)
+
+- [x] Inbox channel tabs, Google Business channel, Networking placeholder, Outreach module (demo)

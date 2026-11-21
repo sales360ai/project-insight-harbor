@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { useEngagementAi } from "./use-engagement-ai";
 import {VirtualList} from "./admin-common";
 import {useDebounced} from "./use-debounced";
+const inboxChannels = ["WhatsApp", "Email", "Website chat", "SMS replies", "Facebook", "Instagram", "LinkedIn"];
 export function EngagementInbox({
   records,
   test,
@@ -51,7 +52,7 @@ export function EngagementInbox({
   const all = records.filter(
     (r) =>
       r.module === "inbox" &&
-      ["Website chat", "WhatsApp", "Email", "SMS replies"].includes(text(detailsOf(r)["channel"])),
+      inboxChannels.includes(text(detailsOf(r)["channel"])),
   );
   const initialConversation = all.find((r) => r.reference === q) ?? all[0];
   const [selected, setSelected] = useState(initialConversation?.id ?? "");
@@ -164,16 +165,24 @@ export function EngagementInbox({
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
-          <select
-            className="filter-select w-full max-w-none"
-            aria-label="Inbox channel"
-            value={channel}
-            onChange={(e) => setChannel(e.target.value)}
-          >
-            {["All channels", "Website chat", "WhatsApp", "Email", "SMS replies"].map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+<div role="tablist" aria-label="Inbox channel" className="flex flex-wrap gap-1">
+            {["All channels", ...inboxChannels].map((c) => {
+              const count = c === "All channels" ? all.length : all.filter((r) => detailsOf(r)["channel"] === c).length;
+              return (
+                <Button
+                  key={c}
+                  role="tab"
+                  aria-selected={channel === c}
+                  size="sm"
+                  variant={channel === c ? "default" : "outline"}
+                  className="h-8 shrink-0 px-3 text-xs"
+                  onClick={() => setChannel(c)}
+                >
+                  {c === "All channels" ? "All" : c} <span className="opacity-70">{count}</span>
+                </Button>
+              );
+            })}
+          </div>
           <div className="flex flex-wrap gap-1">
             {["All", "Unread", "Needs attention", "Human"].map((f) => (
               <Button

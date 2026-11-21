@@ -1172,6 +1172,17 @@ export function SocialMediaPage() {
           ))}
         </div>
       )}
+      {tab === "Networking" && (
+        <section className="min-w-0 max-w-3xl space-y-4 rounded-lg border bg-card p-6">
+          <h2 className="font-display text-xl font-bold">Networking</h2>
+          <p className="text-sm text-muted-foreground">
+            A space for building professional relationships: partner and community groups, LinkedIn connection requests, event follow-ups and referral contacts.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Coming in a later phase. Nothing here connects to a live account or sends messages yet.
+          </p>
+        </section>
+      )}
       {tab === "Trending" && <section className="min-w-0 space-y-6">
         <div className="max-w-3xl space-y-4">
           <h2 className="font-display text-xl font-bold">Service-related trends</h2>

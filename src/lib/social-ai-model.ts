@@ -10,7 +10,7 @@ export const socialBriefSchema = z.object({
 export const generationSchema = z.object({ brief: socialBriefSchema, channels: z.array(z.enum(channels)).min(1).max(5) }).strict();
 export const contentSchema = z.object({
   title: z.string(), hook: z.string(),
-  captions: z.object({ Facebook: z.string(), Instagram: z.string(), Twitter: z.string(), LinkedIn: z.string(), YouTube: z.string() }).strict(),
+  captions: z.object({ Facebook: z.string(), Instagram: z.string(), Twitter: z.string(), LinkedIn: z.string(), YouTube: z.string(), "Google Business": z.string() }).strict(),
   cta: z.string(), hashtags: z.string(), posterCopy: z.string(), thumbnail: z.string(),
   imagePrompt: z.string(), script: z.string(), shots: z.string(), videoPrompt: z.string(),
 }).strict();

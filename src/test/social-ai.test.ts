@@ -4,9 +4,9 @@ import { generationSchema, socialStaffAllowed, verifiedTrends } from "@/lib/soci
 
 describe("Social Media live content safeguards", () => {
   it("supports distinct versions for all five channels", () => {
-    expect(channels).toEqual(["Facebook", "Instagram", "Twitter", "LinkedIn", "YouTube"]);
+    expect(channels).toEqual(["Facebook", "Instagram", "Twitter", "LinkedIn", "YouTube", "Google Business"]);
     const draft = sampleDraft(initialBrief, "five");
-    expect(new Set(channels.map(c => draft.captions[c])).size).toBe(5);
+    expect(new Set(channels.map(c => draft.captions[c])).size).toBe(6);
     const posts = demoPosts([], draft, ["Twitter", "LinkedIn", "YouTube"], sampleAccounts, [], null);
     expect(posts.map(p => p.channel)).toEqual(["Twitter", "LinkedIn", "YouTube"]);
     expect(demoPosts(posts, draft, ["Twitter", "LinkedIn", "YouTube"], sampleAccounts, [], null)).toHaveLength(3);
