@@ -25,10 +25,10 @@ export const saveOutreachDraft = createServerFn({ method: "POST" })
   .inputValidator((v) =>
     z.object({
       draft_id: z.string().uuid(),
-      title: z.string().trim().min(1).max(300),
+      title: z.string().trim().min(1).max(200),
       channel,
-      subject: z.string().trim().max(300).nullable(),
-      message: z.string().trim().min(1).max(20000),
+      subject: z.string().trim().max(200).nullable(),
+      message: z.string().trim().min(1).max(10000),
       customer_ids: ids,
       scheduled_at: z.string().datetime({ offset: true }).nullable(),
     }).refine((d) => d.channel !== "Email" || !!d.subject, { message: "Email drafts need a subject." }).parse(v),

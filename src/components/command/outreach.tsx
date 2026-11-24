@@ -63,7 +63,7 @@ export function OutreachPage() {
           <h1 className="command-title">Outreach</h1>
           <p className="mt-2 text-sm text-muted-foreground">Prospect lists, segments, email and WhatsApp campaigns and newsletters, separate from leads and customers.</p>
         </div>
-        <span className="rounded-md border bg-warning-soft px-4 py-2 text-sm font-semibold text-warning">Demo workspace</span>
+        <span className="rounded-md border bg-warning-soft px-4 py-2 text-sm font-semibold text-warning">{workspace ? "Staff Test workspace" : "Demo workspace"}</span>
       </div>
       <Tabs tabs={tabs} active={tab} onChange={(t) => { setTab(t); setNotice(""); }} />
       {notice && <p role="status" className="mb-5 rounded-md border bg-secondary p-4 text-sm">{notice}</p>}
@@ -246,7 +246,7 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
     <section className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="panel min-w-0 space-y-4">
         <h2 className="font-display text-xl font-bold">New Test {kind.toLowerCase()}</h2>
-        <label className="block text-sm font-semibold">Name<input className={`${input} mt-2`} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">Name<input maxLength={200} className={`${input} mt-2`} value={name} onChange={(e) => setName(e.target.value)} /></label>
         {kind === "Campaign" && (
           <div role="radiogroup" aria-label="Channel" className="flex flex-wrap gap-2">
             {staffChannels.map((c) => <Button key={c} role="radio" aria-checked={channel === c} variant={channel === c ? "default" : "outline"} onClick={() => setChannel(c)}>{c}</Button>)}
@@ -269,8 +269,8 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
             {!customers.length && <p className="text-muted-foreground">No permitted Test customers.</p>}
           </div>
         )}
-        {ch === "Email" && <label className="block text-sm font-semibold">Subject<input className={`${input} mt-2`} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>}
-        <label className="block text-sm font-semibold">{kind === "Newsletter" ? "Newsletter content" : "Message"}<textarea className="mt-2 min-h-40 w-full rounded-md border bg-background p-3 text-sm" value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+        {ch === "Email" && <label className="block text-sm font-semibold">Subject<input maxLength={200} className={`${input} mt-2`} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>}
+        <label className="block text-sm font-semibold">{kind === "Newsletter" ? "Newsletter content" : "Message"}<textarea maxLength={10000} className="mt-2 min-h-40 w-full rounded-md border bg-background p-3 text-sm" value={message} onChange={(e) => setMessage(e.target.value)} /></label>
         <label className="block text-sm font-semibold">Planned time (optional)<input type="datetime-local" className={`${input} mt-2`} value={scheduled} onChange={(e) => setScheduled(e.target.value)} /></label>
         <Button variant="outline" disabled={busy === "preview"} onClick={runPreview}>{busy === "preview" ? "Checking audience…" : "Preview audience"}</Button>
         {current?.error && <p role="alert" className="text-sm text-danger">{current.error}</p>}
@@ -289,14 +289,14 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
         {!drafts.length && <p className="text-sm text-muted-foreground">No Test {kind.toLowerCase()} drafts yet.</p>}
         {drafts.map((c) => {
           const d = (c.details ?? {}) as Record<string, unknown>;
-          const state = String(d["approval_state"] ?? "");
+          const state = c.approval_state ?? "";
           return (
             <article key={c.id} className="panel min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold [overflow-wrap:anywhere]">{c.title}</h3><span className="status-chip bg-secondary">{c.status}</span></div>
               <p className="mt-1 text-xs text-muted-foreground">{c.reference}, {String(d["channel"] ?? "Channel not recorded")}{state ? `, approval ${state}` : ""}</p>
               {typeof d["subject"] === "string" && d["subject"] && <p className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">{String(d["subject"])}</p>}
-              {typeof d["message"] === "string" && <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{String(d["message"])}</p>}
-              {!["Requested", "Approved", "Pending", "Awaiting approval"].includes(state) && <Button className="mt-3" size="sm" variant="outline" disabled={busy === c.id} onClick={() => requestApproval(c.id)}><Send /> Request internal approval</Button>}
+              {typeof d["content"] === "string" && <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{String(d["content"])}</p>}
+              {["Draft", "Changes Requested"].includes(c.status) && !["Approved", "Awaiting approval"].includes(state) && <Button className="mt-3" size="sm" variant="outline" disabled={busy === c.id} onClick={() => requestApproval(c.id)}><Send /> Request internal approval</Button>}
             </article>
           );
         })}
