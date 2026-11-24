@@ -1,4 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { previewOutreachAudience, saveOutreachDraft } from "@/lib/outreach.functions";
+import { requestEngagementApproval } from "@/lib/engagement.functions";
+import { draftIdKeeper, readPreview, staffChannels, staffCustomers, staffDrafts, type StaffOutreachChannel } from "@/lib/outreach-model";
+import type { CommandRecord } from "@/lib/command-model";
 import { Upload, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "./admin-common";
@@ -117,7 +122,10 @@ export function OutreachPage() {
         </section>
       )}
 
-      {(tab === "Campaigns" || tab === "Newsletters") && (
+      {workspace && (tab === "Campaigns" || tab === "Newsletters") && (
+        <StaffOutreach key={tab} kind={tab === "Campaigns" ? "Campaign" : "Newsletter"} records={workspace.records} />
+      )}
+      {!workspace && (tab === "Campaigns" || tab === "Newsletters") && (
         <CampaignBuilder kind={tab === "Campaigns" ? "Campaign" : "Newsletter"} prospects={prospects} segments={segments} campaigns={campaigns.filter((c) => c.kind === (tab === "Campaigns" ? "Campaign" : "Newsletter"))} onSave={(c) => setCampaigns((x) => [c, ...x])} onUpdate={(id, status) => setCampaigns((x) => x.map((c) => (c.id === id ? { ...c, status } : c)))} />
       )}
     </CommandShell>
@@ -172,6 +180,127 @@ function CampaignBuilder({ kind, prospects, segments, campaigns, onSave, onUpdat
           </article>
         ))}
         <p className="text-xs text-muted-foreground">Sending is simulated. Real email and WhatsApp delivery starts once those integrations are connected.</p>
+      </div>
+    </section>
+  );
+}
+
+type Preview = ReturnType<typeof readPreview>;
+function StaffOutreach({ kind, records }: { kind: OutreachKind; records: CommandRecord[] }) {
+  const { refreshRecords } = useWorkspace();
+  const preview = useServerFn(previewOutreachAudience);
+  const saveFn = useServerFn(saveOutreachDraft);
+  const approve = useServerFn(requestEngagementApproval);
+  const customers = useMemo(() => staffCustomers(records), [records]);
+  const drafts = useMemo(() => staffDrafts(records).filter((r) => {
+    const ch = String((r.details as Record<string, unknown> | null)?.["channel"] ?? "");
+    return kind === "Newsletter" ? ch === "Email" || ch === "" : true;
+  }), [records, kind]);
+  const [name, setName] = useState("");
+  const [channel, setChannel] = useState<StaffOutreachChannel>("Email");
+  const ch: StaffOutreachChannel = kind === "Newsletter" ? "Email" : channel;
+  const [mode, setMode] = useState<"all" | "selected">("all");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [scheduled, setScheduled] = useState("");
+  const [result, setResult] = useState<{ key: string; data?: Preview; error?: string } | null>(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const keeper = useRef(draftIdKeeper());
+  const audienceIds = mode === "all" ? null : picked;
+  const audienceKey = JSON.stringify([ch, audienceIds]);
+  const current = result?.key === audienceKey ? result : null;
+  useEffect(() => { setResult(null); }, [audienceKey]);
+
+  async function runPreview() {
+    const key = audienceKey;
+    setBusy("preview");
+    try { const d = readPreview(await preview({ data: { channel: ch, customer_ids: audienceIds } })); setResult((r) => (JSON.stringify([ch, mode === "all" ? null : picked]) === key ? { key, data: d } : r)); }
+    catch (e) { setResult({ key, error: e instanceof Error ? e.message : "Could not preview this audience." }); }
+    finally { setBusy(""); }
+  }
+  async function save() {
+    if (!name.trim() || !message.trim()) return setError("Add a name and a message.");
+    if (ch === "Email" && !subject.trim()) return setError("Add an email subject.");
+    const input = { title: name.trim(), channel: ch, subject: ch === "Email" ? subject.trim() : null, message: message.trim(), customer_ids: audienceIds, scheduled_at: scheduled ? new Date(scheduled).toISOString() : null };
+    const draft_id = keeper.current.idFor(input);
+    setError(""); setBusy("save");
+    try {
+      const r = await saveFn({ data: { draft_id, ...input } });
+      keeper.current.done();
+      setNotice(`Test draft ${r.reference} saved. Nothing was sent.`);
+      setName(""); setSubject(""); setMessage(""); setScheduled("");
+      await refreshRecords();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save the Test draft."); }
+    finally { setBusy(""); }
+  }
+  async function requestApproval(id: string) {
+    setBusy(id);
+    try { await approve({ data: { id } }); setNotice("Internal approval requested. Nothing was sent."); await refreshRecords(); }
+    catch { setNotice("Could not request internal approval. Check the draft and your permissions."); }
+    finally { setBusy(""); }
+  }
+  return (
+    <section className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="panel min-w-0 space-y-4">
+        <h2 className="font-display text-xl font-bold">New Test {kind.toLowerCase()}</h2>
+        <label className="block text-sm font-semibold">Name<input className={`${input} mt-2`} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        {kind === "Campaign" && (
+          <div role="radiogroup" aria-label="Channel" className="flex flex-wrap gap-2">
+            {staffChannels.map((c) => <Button key={c} role="radio" aria-checked={channel === c} variant={channel === c ? "default" : "outline"} onClick={() => setChannel(c)}>{c}</Button>)}
+          </div>
+        )}
+        <label className="block text-sm font-semibold">Audience
+          <select className={`${input} mt-2`} value={mode} onChange={(e) => setMode(e.target.value as "all" | "selected")}>
+            <option value="all">All permitted Test customers ({customers.length})</option>
+            <option value="selected">Selected customers</option>
+          </select>
+        </label>
+        {mode === "selected" && (
+          <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-3 text-sm">
+            {customers.map((c) => (
+              <label key={c.id} className="flex min-h-11 items-center gap-2 [overflow-wrap:anywhere]">
+                <input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} />
+                {c.title} <span className="text-xs text-muted-foreground">{c.reference}</span>
+              </label>
+            ))}
+            {!customers.length && <p className="text-muted-foreground">No permitted Test customers.</p>}
+          </div>
+        )}
+        {ch === "Email" && <label className="block text-sm font-semibold">Subject<input className={`${input} mt-2`} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>}
+        <label className="block text-sm font-semibold">{kind === "Newsletter" ? "Newsletter content" : "Message"}<textarea className="mt-2 min-h-40 w-full rounded-md border bg-background p-3 text-sm" value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">Planned time (optional)<input type="datetime-local" className={`${input} mt-2`} value={scheduled} onChange={(e) => setScheduled(e.target.value)} /></label>
+        <Button variant="outline" disabled={busy === "preview"} onClick={runPreview}>{busy === "preview" ? "Checking audience…" : "Preview audience"}</Button>
+        {current?.error && <p role="alert" className="text-sm text-danger">{current.error}</p>}
+        {current?.data && (
+          <div role="status" className="rounded-md border bg-secondary p-4 text-sm">
+            <p>{current.data.reviewed} customers reviewed, {current.data.eligible} eligible for {ch}.</p>
+            {current.data.excluded.map((x) => <p key={x.key} className="text-muted-foreground">{x.label}: {x.count}</p>)}
+          </div>
+        )}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {notice && <p role="status" className="text-sm">{notice}</p>}
+        <Button disabled={busy === "save"} onClick={save}><Plus /> {busy === "save" ? "Saving…" : "Save Test draft"}</Button>
+      </div>
+      <div className="min-w-0 space-y-3">
+        <h2 className="font-display text-xl font-bold">{kind === "Campaign" ? "Campaigns" : "Newsletters"}</h2>
+        {!drafts.length && <p className="text-sm text-muted-foreground">No Test {kind.toLowerCase()} drafts yet.</p>}
+        {drafts.map((c) => {
+          const d = (c.details ?? {}) as Record<string, unknown>;
+          const state = String(d["approval_state"] ?? "");
+          return (
+            <article key={c.id} className="panel min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold [overflow-wrap:anywhere]">{c.title}</h3><span className="status-chip bg-secondary">{c.status}</span></div>
+              <p className="mt-1 text-xs text-muted-foreground">{c.reference}, {String(d["channel"] ?? "Channel not recorded")}{state ? `, approval ${state}` : ""}</p>
+              {typeof d["subject"] === "string" && d["subject"] && <p className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">{String(d["subject"])}</p>}
+              {typeof d["message"] === "string" && <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{String(d["message"])}</p>}
+              {!["Requested", "Approved", "Pending", "Awaiting approval"].includes(state) && <Button className="mt-3" size="sm" variant="outline" disabled={busy === c.id} onClick={() => requestApproval(c.id)}><Send /> Request internal approval</Button>}
+            </article>
+          );
+        })}
+        <p className="text-xs text-muted-foreground">Test drafts only. No email, WhatsApp or SMS is sent from this page.</p>
       </div>
     </section>
   );

@@ -35,3 +35,32 @@ export const sampleProspects: Prospect[] = [
   { id: "sp3", name: "Divya Iyer", email: "", phone: "+919800000003", company: "Spice Route Cafe", segment: "Retail stores", consent: "Unknown" },
   { id: "sp4", name: "Rahul Sen", email: "rahul@techcart.example", phone: "+919800000004", company: "TechCart", segment: "D2C brands", consent: "Opted out" },
 ];
+export type StaffOutreachChannel = "Email" | "WhatsApp" | "SMS";
+export const staffChannels: StaffOutreachChannel[] = ["Email", "WhatsApp", "SMS"];
+type Rec = { module: string; environment: string; is_demo: boolean; details: unknown };
+const det = (r: Rec) => (r.details && typeof r.details === "object" ? (r.details as Record<string, unknown>) : {});
+/** Staff Test customers: permitted Test, non-demo customer records only. */
+export const staffCustomers = <T extends Rec>(records: T[]) => records.filter((r) => r.module === "customers" && r.environment === "Test" && !r.is_demo);
+/** Persisted staff outreach drafts saved through the Test preview path. */
+export const staffDrafts = <T extends Rec>(records: T[]) => records.filter((r) => r.module === "campaigns" && r.environment === "Test" && !r.is_demo && det(r)["outreach_mode"] === "test_preview");
+/** Keeps one draft UUID per identical submission so network retries never create a second draft. */
+export function draftIdKeeper(newId: () => string = () => crypto.randomUUID()) {
+  let last: { key: string; id: string } | null = null;
+  return {
+    idFor(input: unknown) { const key = JSON.stringify(input); if (!last || last.key !== key) last = { key, id: newId() }; return last.id; },
+    done() { last = null; },
+  };
+}
+const outcomeNames: Record<string, string> = { eligible: "Eligible", no_consent: "No consent", opted_out: "Opted out", missing_destination: "No address for this channel", missing_email: "No email address", missing_phone: "No phone number", duplicate_destination: "Duplicate address", not_permitted: "Not permitted", invalid_destination: "Invalid address", suppressed: "Suppressed" };
+export const outcomeLabel = (k: string) => outcomeNames[k] ?? (k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()));
+/** Normalises the preview RPC payload; throws if counts are missing so staff never see invented numbers. */
+export function readPreview(v: unknown) {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const reviewed = o["reviewed"], eligible = o["eligible"];
+  if (typeof reviewed !== "number" || typeof eligible !== "number") throw new Error("Preview returned no audience counts.");
+  const raw = o["outcomes"];
+  const outcomes: { key: string; label: string; count: number }[] = [];
+  if (Array.isArray(raw)) for (const x of raw) { const e = (x ?? {}) as Record<string, unknown>; const key = String(e["decision"] ?? e["outcome"] ?? e["reason"] ?? ""); const count = Number(e["count"] ?? 1); if (key) { const f = outcomes.find((y) => y.key === key); if (f) f.count += count; else outcomes.push({ key, label: outcomeLabel(key), count }); } }
+  else if (raw && typeof raw === "object") for (const [key, c] of Object.entries(raw)) outcomes.push({ key, label: outcomeLabel(key), count: Number(c) || 0 });
+  return { reviewed, eligible, excluded: outcomes.filter((x) => x.key !== "eligible"), outboundSent: o["outbound_sent"] === true };
+}
