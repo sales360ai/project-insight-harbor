@@ -559,6 +559,18 @@ export type Database = {
         Args: { _key: string; _success: boolean }
         Returns: undefined
       }
+      command_outreach_audience_test: {
+        Args: { _channel: string; _customer_ids?: string[]; _demo?: boolean }
+        Returns: {
+          customer_id: string
+          decision: string
+          destination_fingerprint: string
+        }[]
+      }
+      command_outreach_preview_test: {
+        Args: { _channel: string; _customer_ids?: string[]; _demo?: boolean }
+        Returns: Json
+      }
       command_pending_enquiry_analysis: { Args: never; Returns: Json }
       command_phase3_request: { Args: { _id: string }; Returns: string }
       command_pipeline_stages: { Args: never; Returns: string[] }
@@ -582,6 +594,10 @@ export type Database = {
         Args: { _payment_simulated?: boolean; _quote_id: string }
         Returns: Json
       }
+      command_record_elevenlabs_test_call: {
+        Args: { _event: Json }
+        Returns: Json
+      }
       command_redact: { Args: { _value: Json }; Returns: Json }
       command_reporting_viewer_test: {
         Args: { _from?: string; _to?: string }
@@ -599,6 +615,18 @@ export type Database = {
         Args: { _demo: boolean; _opportunity_id?: string }
         Returns: Json
       }
+      command_save_outreach_draft_test: {
+        Args: {
+          _channel: string
+          _customer_ids?: string[]
+          _draft_id: string
+          _message: string
+          _scheduled_at?: string
+          _subject: string
+          _title: string
+        }
+        Returns: Json
+      }
       command_scope: {
         Args: { _assigned: string; _team: string }
         Returns: boolean
@@ -612,6 +640,10 @@ export type Database = {
           _value: string
         }
         Returns: undefined
+      }
+      command_stage_outreach_test: {
+        Args: { _campaign_id: string; _customer_ids?: string[] }
+        Returns: Json
       }
       command_submit_dashboard_enquiry: {
         Args: { _actor: string; _event_id: string; _form?: Json; _input: Json }
