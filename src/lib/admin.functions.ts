@@ -52,7 +52,7 @@ export const saveConfiguration = createServerFn({ method: "POST" })
       .insert({
         module: data.module,
         title: data.title,
-        payload: JSON.parse(JSON.stringify(data.payload)) as Json,
+        payload: JSON.parse(JSON.stringify(data.payload)) as NonNullable<Json>,
         reason: data.reason,
         version: (last?.version ?? 0) + 1,
         created_by: context.userId,

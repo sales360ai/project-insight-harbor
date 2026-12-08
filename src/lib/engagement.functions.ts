@@ -123,7 +123,7 @@ export const saveEngagement = createServerFn({ method: "POST" })
       assigned_to: data.assigned_to,
       owner_name: owner,
       status: data.status,
-      details: JSON.parse(JSON.stringify(merged)) as Json,
+      details: JSON.parse(JSON.stringify(merged)) as NonNullable<Json>,
     };
     const result = old
       ? await supabase.from("command_records").update(patch).eq("id", old.id).select("*").single()
@@ -252,6 +252,42 @@ export const knowledgeFileLink = createServerFn({ method: "POST" })
     if (result.error) throw new Error(result.error.message);
     return { url: result.data.signedUrl };
   });
+const recordingUnavailable = "This recording is not available right now.";
+export const callRecordingLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v) => z.object({ id: z.string().uuid() }).parse(v))
+  .handler(async ({ context, data }): Promise<{ url: string | null; error: string | null }> => {
+    const { data: can } = await context.supabase.rpc("command_can", {
+      _module: "calls",
+      _action: "view",
+    });
+    if (!can) return { url: null, error: "You do not have permission to play this recording." };
+    const r = await context.supabase
+      .from("command_records")
+      .select("*")
+      .eq("id", data.id)
+      .eq("module", "calls")
+      .maybeSingle();
+    const rec = r.data;
+    if (r.error || !rec) return { url: null, error: recordingUnavailable };
+    const d = detailsOf(rec);
+    const eligible =
+      rec.module === "calls" &&
+      rec.environment === "Test" &&
+      rec.is_demo === false &&
+      rec.source === "ElevenLabs" &&
+      rec.status === "Recorded" &&
+      d["provider"] === "ElevenLabs" &&
+      d["provider_event_type"] === "post_call_transcription" &&
+      d["recording_available"] === true &&
+      /^EL-T-[a-f0-9]{64}$/.test(rec.reference ?? "");
+    if (!eligible) return { url: null, error: recordingUnavailable };
+    const result = await context.supabase.storage
+      .from("command-test-call-recordings")
+      .createSignedUrl(`${rec.reference}.mp3`, 120);
+    if (result.error || !result.data?.signedUrl) return { url: null, error: recordingUnavailable };
+    return { url: result.data.signedUrl, error: null };
+  });
 export const attachKnowledgeFile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) =>
@@ -295,7 +331,7 @@ export const attachKnowledgeFile = createServerFn({ method: "POST" })
             file_type: data.mime,
             file_name: data.name,
           }),
-        ) as Json,
+        ) as NonNullable<Json>,
       })
       .eq("id", r.data.id);
     if (updated.error) throw new Error(updated.error.message);

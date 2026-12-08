@@ -131,7 +131,7 @@ export const generateEngagementAi = createServerFn({ method: "POST" })
               last_test_output: response.text,
               tested_instructions: detailsOf(r)["instructions"],
             }),
-          ) as Json,
+          ) as NonNullable<Json>,
         })
         .eq("id", r.id);
       if (updated.error) throw new Error(updated.error.message);

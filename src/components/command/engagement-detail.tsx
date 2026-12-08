@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -24,6 +24,7 @@ import {
   requestEngagementApproval,
   checkCommunication,
   knowledgeFileLink,
+  callRecordingLink,
 } from "@/lib/engagement.functions";
 import { getRecordHistory, getStaffHistory } from "@/lib/command.functions";
 import { useWorkspace } from "./workspace";
@@ -57,6 +58,62 @@ export function EngagementDetail({
   const [service, setService] = useState("");
   const [notice, setNotice] = useState("");
   const request = useServerFn(requestEngagementApproval);
+  const recordingLink = useServerFn(callRecordingLink);
+  const [recording, setRecording] = useState<{
+    state: "idle" | "loading" | "ready" | "error";
+    url: string;
+    message: string;
+  }>({ state: "idle", url: "", message: "" });
+  const recordingRun = useRef(0);
+  useEffect(() => {
+    recordingRun.current += 1;
+    setRecording({ state: "idle", url: "", message: "" });
+    return () => {
+      recordingRun.current += 1;
+    };
+  }, [record.id]);
+  const recordingEligible =
+    !!workspace &&
+    !test &&
+    record.module === "calls" &&
+    record.environment === "Test" &&
+    record.is_demo === false &&
+    record.source === "ElevenLabs" &&
+    record.status === "Recorded" &&
+    d["provider"] === "ElevenLabs" &&
+    d["provider_event_type"] === "post_call_transcription" &&
+    d["recording_available"] === true &&
+    /^EL-T-[a-f0-9]{64}$/.test(record.reference ?? "");
+  const loadRecording = async () => {
+    if (!recordingEligible) {
+      setNotice(
+        "No authorized recording is available. Recordings require a short-lived permission-checked link.",
+      );
+      return;
+    }
+    const run = ++recordingRun.current;
+    setRecording({ state: "loading", url: "", message: "" });
+    try {
+      const res = await recordingLink({ data: { id: record.id } });
+      if (run !== recordingRun.current) return;
+      setRecording(
+        res.url
+          ? { state: "ready", url: res.url, message: "" }
+          : {
+              state: "error",
+              url: "",
+              message: res.error ?? "This recording is not available right now.",
+            },
+      );
+    } catch {
+      if (run !== recordingRun.current) return;
+      setRecording({
+        state: "error",
+        url: "",
+        message: "This recording is not available right now.",
+      });
+    }
+  };
   const send = useServerFn(checkCommunication);
   const link = useServerFn(knowledgeFileLink);
   const { data: history = [] } = useQuery({
@@ -239,14 +296,11 @@ export function EngagementDetail({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() =>
-                  setNotice(
-                    "No authorized recording is available. Recordings require a short-lived permission-checked link.",
-                  )
-                }
+                disabled={recording.state === "loading"}
+                onClick={() => void loadRecording()}
               >
                 <Download />
-                Recording
+                {recording.state === "loading" ? "Loading recording…" : "Recording"}
               </Button>
             </>
           )}
@@ -562,6 +616,36 @@ export function EngagementDetail({
           <p role="alert" className="text-xs text-destructive">
             {ai.error}
           </p>
+        )}
+        {record.module === "calls" && recording.state === "ready" && (
+          <div className="border-y py-3">
+            <audio
+              controls
+              preload="metadata"
+              src={recording.url}
+              className="w-full"
+              aria-label="Call recording"
+              onError={() =>
+                setRecording({
+                  state: "error",
+                  url: "",
+                  message: "The recording could not be played or its link expired.",
+                })
+              }
+            />
+          </div>
+        )}
+        {record.module === "calls" && recording.state === "error" && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-3 border-y py-3 text-xs text-destructive"
+          >
+            <span className="min-w-0">{recording.message}</span>
+            <Button size="sm" variant="outline" onClick={() => void loadRecording()}>
+              <RotateCcw />
+              Try again
+            </Button>
+          </div>
         )}
         {notice && (
           <p role="status" className="border-y py-3 text-xs text-primary">
