@@ -24,6 +24,7 @@ export type Database = {
           is_ai: boolean
           record_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -60,6 +61,7 @@ export type Database = {
           reason: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code?: number | null
           id?: number
@@ -98,6 +100,7 @@ export type Database = {
           updated_values: Json | null
           version: number | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -150,7 +153,7 @@ export type Database = {
           created_by: string | null
           id: string
           module: string
-          payload: Json
+          payload: NonNullable<Json>
           reason: string | null
           state: string
           test_results: Json | null
@@ -158,6 +161,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -165,7 +169,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           module: string
-          payload?: Json
+          payload?: NonNullable<Json>
           reason?: string | null
           state?: string
           test_results?: Json | null
@@ -180,7 +184,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           module?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           reason?: string | null
           state?: string
           test_results?: Json | null
@@ -195,7 +199,7 @@ export type Database = {
           created_at: string
           created_records: number
           duplicate_rows: number
-          errors: Json
+          errors: NonNullable<Json>
           file_name: string
           id: string
           invalid_rows: number
@@ -207,11 +211,12 @@ export type Database = {
           uploaded_by: string
           valid_rows: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_records?: number
           duplicate_rows?: number
-          errors?: Json
+          errors?: NonNullable<Json>
           file_name: string
           id?: string
           invalid_rows?: number
@@ -227,7 +232,7 @@ export type Database = {
           created_at?: string
           created_records?: number
           duplicate_rows?: number
-          errors?: Json
+          errors?: NonNullable<Json>
           file_name?: string
           id?: string
           invalid_rows?: number
@@ -252,6 +257,7 @@ export type Database = {
           role: Database["public"]["Enums"]["command_role"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           created_at?: string
@@ -281,6 +287,7 @@ export type Database = {
           locked_until: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           key: string
@@ -302,6 +309,7 @@ export type Database = {
           module: string
           role: Database["public"]["Enums"]["command_role"]
         }
+        ComputedFields: never
         Insert: {
           actions: string[]
           id?: string
@@ -325,7 +333,7 @@ export type Database = {
           created_at: string
           customer_key: string | null
           delivery_state: string
-          details: Json
+          details: NonNullable<Json>
           due_at: string | null
           environment: string
           execution_state: string
@@ -344,6 +352,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           approval_state?: string
@@ -352,7 +361,7 @@ export type Database = {
           created_at?: string
           customer_key?: string | null
           delivery_state?: string
-          details?: Json
+          details?: NonNullable<Json>
           due_at?: string | null
           environment?: string
           execution_state?: string
@@ -379,7 +388,7 @@ export type Database = {
           created_at?: string
           customer_key?: string | null
           delivery_state?: string
-          details?: Json
+          details?: NonNullable<Json>
           due_at?: string | null
           environment?: string
           execution_state?: string
@@ -419,6 +428,7 @@ export type Database = {
           session_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           environment?: string
@@ -449,6 +459,7 @@ export type Database = {
           scope: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -476,6 +487,7 @@ export type Database = {
           timezone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -504,7 +516,7 @@ export type Database = {
     }
     Functions: {
       command_assignable_staff: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           full_name: string
           id: string
@@ -515,6 +527,9 @@ export type Database = {
         Args: { _action: string; _module: string }
         Returns: boolean
       }
+      command_claim_brevo_internal:
+        | { Args: Record<PropertyKey, never>; Returns: Json }
+        | { Args: { _tracked: boolean }; Returns: Json }
       command_claim_enquiry_analysis: {
         Args: { _intake_id: string; _lease_token: string }
         Returns: Json
@@ -537,6 +552,10 @@ export type Database = {
         }
         Returns: Json
       }
+      command_get_brevo_internal_report_job: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       command_import_contacts: {
         Args: { _file: string; _rows: Json; _source: string }
         Returns: string
@@ -553,7 +572,7 @@ export type Database = {
         Args: { _event: Json }
         Returns: Json
       }
-      command_is_admin: { Args: never; Returns: boolean }
+      command_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       command_login_check: { Args: { _key: string }; Returns: boolean }
       command_login_result: {
         Args: { _key: string; _success: boolean }
@@ -571,9 +590,15 @@ export type Database = {
         Args: { _channel: string; _customer_ids?: string[]; _demo?: boolean }
         Returns: Json
       }
-      command_pending_enquiry_analysis: { Args: never; Returns: Json }
+      command_pending_enquiry_analysis: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       command_phase3_request: { Args: { _id: string }; Returns: string }
-      command_pipeline_stages: { Args: never; Returns: string[] }
+      command_pipeline_stages: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       command_prepare_ecommerce_quote_test: {
         Args: { _enquiry_id: string }
         Returns: Json
@@ -592,6 +617,25 @@ export type Database = {
       }
       command_quote_order_payment_test: {
         Args: { _payment_simulated?: boolean; _quote_id: string }
+        Returns: Json
+      }
+      command_record_brevo_internal: {
+        Args: {
+          _accepted: boolean
+          _campaign_id: string
+          _provider_campaign_id: number
+        }
+        Returns: Json
+      }
+      command_record_brevo_internal_report: {
+        Args: {
+          _delivered: number
+          _provider_campaign_id: number
+          _sent: number
+          _staff_suppressed: boolean
+          _status: string
+          _unsubscribed: number
+        }
         Returns: Json
       }
       command_record_elevenlabs_test_call: {
