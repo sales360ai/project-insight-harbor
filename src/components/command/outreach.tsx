@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { outreachBrevoResults, previewOutreachAudience, saveOutreachDraft, type BrevoTestResult } from "@/lib/outreach.functions";
+import { matchOutreachUpload, outreachBrevoResults, outreachBroadcastResults, previewOutreachAudience, saveOutreachDraft, type BrevoTestResult, type BroadcastTestResult } from "@/lib/outreach.functions";
 import { requestEngagementApproval } from "@/lib/engagement.functions";
-import { draftIdKeeper, readPreview, staffChannels, staffCustomers, staffDrafts, type StaffOutreachChannel } from "@/lib/outreach-model";
+import { draftIdKeeper, readPreview, readUploadMatch, savedAudienceIds, staffChannels, staffCustomers, staffDrafts, uploadDestinations, waTemplateError, UPLOAD_MAX_BYTES, type StaffOutreachChannel, type UploadMatch } from "@/lib/outreach-model";
 import type { CommandRecord } from "@/lib/command-model";
 import { Upload, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -207,6 +207,38 @@ function BrevoStaffTest({ r }: { r: BrevoTestResult }) {
     </section>
   );
 }
+function BroadcastDryRun({ r }: { r: BroadcastTestResult }) {
+  const n = (v: number | null) => (v === null ? "Not reported" : String(v));
+  return (
+    <section aria-label="Test dry run" className="mt-3 rounded-md border bg-secondary p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-semibold">Test dry run</h4>
+        <span className="status-chip bg-background">{r.state ?? "State not reported"}</span>
+      </div>
+      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
+        <div className="min-w-0"><dt className="text-muted-foreground">Eligible</dt><dd className="font-semibold">{n(r.eligible)}</dd></div>
+        <div className="min-w-0"><dt className="text-muted-foreground">Simulated, never sent</dt><dd className="font-semibold">{n(r.simulated)}</dd></div>
+      </dl>
+      <p className="mt-2">{r.template_verified === null ? "Template verification not reported" : r.template_verified ? "Template verified" : "Template not verified"}</p>
+      <p className="text-muted-foreground">{r.completed_at ? `Completed ${ist(r.completed_at)}` : "Not completed yet"}. No message left the system.</p>
+    </section>
+  );
+}
+/** Reads rows in the browser with the existing CSV/Excel parsers; the file itself is never stored or uploaded. */
+async function readListRows(f: File): Promise<Record<string, unknown>[]> {
+  if (/\.csv$/i.test(f.name)) {
+    const Papa = (await import("papaparse")).default;
+    const res = Papa.parse<Record<string, unknown>>(await f.text(), { header: true, skipEmptyLines: true });
+    if (res.errors.some((e) => e.type === "Quotes" || e.type === "Delimiter")) throw new Error("format");
+    return res.data;
+  }
+  const XLSX = await import("xlsx");
+  const wb = XLSX.read(await f.arrayBuffer());
+  const sheet = wb.Sheets[wb.SheetNames[0] ?? ""];
+  return sheet ? XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: false }) : [];
+}
+type UploadState = { fileName: string; status: "checking" | "done" | "error"; match?: UploadMatch; blank?: number; error?: string };
+type SavedPreview = { busy?: boolean; data?: Preview; error?: string };
 function StaffOutreach({ kind, records }: { kind: OutreachKind; records: CommandRecord[] }) {
   const { refreshRecords } = useWorkspace();
   const preview = useServerFn(previewOutreachAudience);
@@ -228,10 +260,28 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
   });
   const brevoById = useMemo(() => new Map((brevo.data?.results ?? []).map((x) => [x.campaign_id, x])), [brevo.data]);
   const brevoError = emailIds.length > 0 && (brevo.isError || !!brevo.data?.error);
+  const matchFn = useServerFn(matchOutreachUpload);
+  const broadcastFn = useServerFn(outreachBroadcastResults);
+  const draftIds = useMemo(() => drafts.map((r) => r.id).sort().slice(0, 200), [drafts]);
+  const broadcast = useQuery({
+    queryKey: ["outreach-broadcast-test", draftIds],
+    queryFn: () => broadcastFn({ data: { campaign_ids: draftIds } }),
+    enabled: draftIds.length > 0,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const broadcastById = useMemo(() => new Map((broadcast.data?.results ?? []).map((x) => [x.campaign_id, x])), [broadcast.data]);
+  const broadcastError = draftIds.length > 0 && (broadcast.isError || !!broadcast.data?.error);
   const [name, setName] = useState("");
   const [channel, setChannel] = useState<StaffOutreachChannel>("Email");
   const ch: StaffOutreachChannel = kind === "Newsletter" ? "Email" : channel;
-  const [mode, setMode] = useState<"all" | "selected">("all");
+  const [mode, setMode] = useState<"all" | "selected" | "upload">("all");
+  const [upload, setUpload] = useState<UploadState | null>(null);
+  const uploadRun = useRef(0);
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const [waName, setWaName] = useState("");
+  const [waLanguage, setWaLanguage] = useState("");
+  const [savedPreviews, setSavedPreviews] = useState<Record<string, SavedPreview>>({});
   const [picked, setPicked] = useState<string[]>([]);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -241,36 +291,70 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const keeper = useRef(draftIdKeeper());
-  const audienceIds = mode === "all" ? null : picked;
-  const audienceKey = JSON.stringify([ch, audienceIds]);
+  const canUpload = ch !== "SMS";
+  const uploadIds = upload?.status === "done" && upload.match ? upload.match.customer_ids : null;
+  // An upload that has not been checked is never an audience: save and preview stay disabled, and it is never widened to "all".
+  const audienceReady = mode !== "upload" || uploadIds !== null;
+  const audienceIds = mode === "all" ? null : mode === "selected" ? picked : (uploadIds ?? []);
+  const audienceKey = JSON.stringify([ch, mode, audienceIds]);
   const current = result?.key === audienceKey ? result : null;
   useEffect(() => { setResult(null); }, [audienceKey]);
+  // Match results belong to one channel, file and mode: any change discards them and any check still in flight.
+  useEffect(() => { uploadRun.current += 1; setUpload(null); if (uploadInput.current) uploadInput.current.value = ""; }, [ch, mode]);
+  useEffect(() => { if (!canUpload && mode === "upload") setMode("all"); }, [canUpload, mode]);
+
+  async function checkUpload(f: File | undefined) {
+    const run = (uploadRun.current += 1);
+    if (!f) return setUpload(null);
+    if (ch === "SMS") return;
+    const fail = (error: string) => { if (uploadRun.current === run) setUpload({ fileName: f.name, status: "error", error }); };
+    if (!/\.(csv|xlsx)$/i.test(f.name)) return fail("Use a CSV or Excel (.xlsx) file.");
+    if (f.size > UPLOAD_MAX_BYTES) return fail("File is larger than 5 MB. Split it and upload in parts.");
+    setUpload({ fileName: f.name, status: "checking" });
+    let rows: Record<string, unknown>[];
+    try { rows = await readListRows(f); } catch { return fail("Could not read this file. Use CSV or Excel (.xlsx)."); }
+    const parsed = uploadDestinations(rows, ch);
+    if ("error" in parsed) return fail(parsed.error);
+    try {
+      const match = readUploadMatch(await matchFn({ data: { channel: ch, destinations: parsed.destinations } }));
+      if (uploadRun.current === run) setUpload({ fileName: f.name, status: "done", match, blank: parsed.blank });
+    } catch (e) { fail(e instanceof Error && !/[@+\d]{6,}/.test(e.message) ? e.message : "Could not check this list against Test customers. Try again."); }
+  }
+  async function previewSaved(id: string, savedChannel: StaffOutreachChannel, ids: string[] | null) {
+    setSavedPreviews((p) => ({ ...p, [id]: { busy: true } }));
+    try { const d = readPreview(await preview({ data: { channel: savedChannel, customer_ids: ids } })); setSavedPreviews((p) => ({ ...p, [id]: { data: d } })); }
+    catch (e) { setSavedPreviews((p) => ({ ...p, [id]: { error: e instanceof Error ? e.message : "Could not preview the saved audience." } })); }
+  }
 
   async function runPreview() {
     const key = audienceKey;
     setBusy("preview");
-    try { const d = readPreview(await preview({ data: { channel: ch, customer_ids: audienceIds } })); setResult((r) => (JSON.stringify([ch, mode === "all" ? null : picked]) === key ? { key, data: d } : r)); }
+    if (!audienceReady) return;
+    try { const d = readPreview(await preview({ data: { channel: ch, customer_ids: audienceIds } })); setResult({ key, data: d }); }
     catch (e) { setResult({ key, error: e instanceof Error ? e.message : "Could not preview this audience." }); }
     finally { setBusy(""); }
   }
   async function save() {
     if (!name.trim() || !message.trim()) return setError("Add a name and a message.");
     if (ch === "Email" && !subject.trim()) return setError("Add an email subject.");
-    const input = { title: name.trim(), channel: ch, subject: ch === "Email" ? subject.trim() : null, message: message.trim(), customer_ids: audienceIds, scheduled_at: scheduled ? new Date(scheduled).toISOString() : null };
+    if (!audienceReady) return setError("Upload a customer list and wait for the check to finish.");
+    const wa = { name: waName.trim(), language: waLanguage.trim() };
+    if (ch === "WhatsApp") { const problem = waTemplateError(wa.name, wa.language); if (problem) return setError(problem); }
+    const input = { title: name.trim(), channel: ch, subject: ch === "Email" ? subject.trim() : null, message: message.trim(), customer_ids: audienceIds, scheduled_at: scheduled ? new Date(scheduled).toISOString() : null, ...(ch === "WhatsApp" ? { wa_template: wa } : {}) };
     const draft_id = keeper.current.idFor(input);
     setError(""); setBusy("save");
     try {
       const r = await saveFn({ data: { draft_id, ...input } });
       keeper.current.done();
       setNotice(`Test draft ${r.reference} saved. Nothing was sent.`);
-      setName(""); setSubject(""); setMessage(""); setScheduled("");
+      setName(""); setSubject(""); setMessage(""); setScheduled(""); setWaName(""); setWaLanguage("");
       await refreshRecords();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save the Test draft."); }
     finally { setBusy(""); }
   }
   async function requestApproval(id: string) {
     setBusy(id);
-    try { await approve({ data: { id } }); setNotice("Internal approval requested. Nothing was sent."); await refreshRecords(); }
+    try { await approve({ data: { id } }); setNotice("Internal approval requested. Approval stages a Test run only. Nothing was sent."); await refreshRecords(); }
     catch { setNotice("Could not request internal approval. Check the draft and your permissions."); }
     finally { setBusy(""); }
   }
@@ -285,11 +369,33 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
           </div>
         )}
         <label className="block text-sm font-semibold">Audience
-          <select className={`${input} mt-2`} value={mode} onChange={(e) => setMode(e.target.value as "all" | "selected")}>
+          <select className={`${input} mt-2`} value={mode} onChange={(e) => setMode(e.target.value as "all" | "selected" | "upload")}>
             <option value="all">All permitted Test customers ({customers.length})</option>
             <option value="selected">Selected customers</option>
+            {canUpload && <option value="upload">Upload customer list</option>}
           </select>
         </label>
+        {mode === "upload" && canUpload && (
+          <div className="min-w-0 space-y-2 rounded-md border p-3 text-sm">
+            <input ref={uploadInput} type="file" className="hidden" aria-label="Upload customer list file" accept=".csv,.xlsx" onChange={(e) => checkUpload(e.target.files?.[0])} />
+            <Button variant="outline" disabled={upload?.status === "checking"} onClick={() => uploadInput.current?.click()}><Upload /> {upload ? "Choose another file" : "Choose CSV or Excel file"}</Button>
+            <p className="text-xs text-muted-foreground">Needs {ch === "Email" ? "an Email column" : "a WhatsApp, Mobile or Phone column"}. Up to 5,000 rows and 5 MB. Rows are matched to existing Test customers only. The file is not stored, and consent columns in it never grant permission.</p>
+            {upload && <p className="text-xs [overflow-wrap:anywhere]">File: {upload.fileName}</p>}
+            {upload?.status === "checking" && <p role="status">Checking the list against Test customers…</p>}
+            {upload?.status === "error" && <p role="alert" className="text-danger">{upload.error}</p>}
+            {upload?.status === "done" && upload.match && (
+              <div role="status" className="rounded-md bg-secondary p-3">
+                <p>{upload.match.reviewed} rows reviewed, {upload.match.matched} matched to {upload.match.customer_ids.length} Test customers.</p>
+                <p className="text-muted-foreground">Unmatched: {upload.match.unmatched}</p>
+                <p className="text-muted-foreground">Invalid: {upload.match.invalid}</p>
+                <p className="text-muted-foreground">Duplicate rows: {upload.match.duplicate_rows}</p>
+                <p className="text-muted-foreground">Matched more than one customer: {upload.match.ambiguous}</p>
+                {!!upload.blank && <p className="text-muted-foreground">Rows with no address: {upload.blank}</p>}
+                {!upload.match.customer_ids.length && <p className="mt-1 font-semibold">No customers matched, so this audience is empty.</p>}
+              </div>
+            )}
+          </div>
+        )}
         {mode === "selected" && (
           <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-3 text-sm">
             {customers.map((c) => (
@@ -302,9 +408,15 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
           </div>
         )}
         {ch === "Email" && <label className="block text-sm font-semibold">Subject<input maxLength={200} className={`${input} mt-2`} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>}
-        <label className="block text-sm font-semibold">{kind === "Newsletter" ? "Newsletter content" : "Message"}<textarea maxLength={10000} className="mt-2 min-h-40 w-full rounded-md border bg-background p-3 text-sm" value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+        {ch === "WhatsApp" && (
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <label className="block min-w-0 text-sm font-semibold">Template name<input maxLength={512} placeholder="order_update" autoCapitalize="none" spellCheck={false} className={`${input} mt-2`} value={waName} onChange={(e) => setWaName(e.target.value)} /></label>
+            <label className="block min-w-0 text-sm font-semibold">Template language<input maxLength={6} placeholder="en_US" autoCapitalize="none" spellCheck={false} className={`${input} mt-2`} value={waLanguage} onChange={(e) => setWaLanguage(e.target.value)} /></label>
+          </div>
+        )}
+        <label className="block text-sm font-semibold">{kind === "Newsletter" ? "Newsletter content" : ch === "WhatsApp" ? "Message preview" : "Message"}<textarea maxLength={10000} className="mt-2 min-h-40 w-full rounded-md border bg-background p-3 text-sm" value={message} onChange={(e) => setMessage(e.target.value)} /></label>
         <label className="block text-sm font-semibold">Planned time (optional)<input type="datetime-local" className={`${input} mt-2`} value={scheduled} onChange={(e) => setScheduled(e.target.value)} /></label>
-        <Button variant="outline" disabled={busy === "preview"} onClick={runPreview}>{busy === "preview" ? "Checking audience…" : "Preview audience"}</Button>
+        <Button variant="outline" disabled={busy === "preview" || !audienceReady} onClick={runPreview}>{busy === "preview" ? "Checking audience…" : "Preview audience"}</Button>
         {current?.error && <p role="alert" className="text-sm text-danger">{current.error}</p>}
         {current?.data && (
           <div role="status" className="rounded-md border bg-secondary p-4 text-sm">
@@ -314,23 +426,46 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
         )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {notice && <p role="status" className="text-sm">{notice}</p>}
-        <Button disabled={busy === "save"} onClick={save}><Plus /> {busy === "save" ? "Saving…" : "Save Test draft"}</Button>
+        {!audienceReady && <p className="text-xs text-muted-foreground">Upload and check a customer list before previewing or saving.</p>}
+        <Button disabled={busy === "save" || !audienceReady} onClick={save}><Plus /> {busy === "save" ? "Saving…" : "Save Test draft"}</Button>
       </div>
       <div className="min-w-0 space-y-3">
         <h2 className="font-display text-xl font-bold">{kind === "Campaign" ? "Campaigns" : "Newsletters"}</h2>
         {!drafts.length && <p className="text-sm text-muted-foreground">No Test {kind.toLowerCase()} drafts yet.</p>}
         {brevoError && <p role="status" className="text-xs text-muted-foreground">Brevo staff test results are unavailable right now. Drafts and approvals are not affected.</p>}
+        {broadcastError && <p role="status" className="text-xs text-muted-foreground">Test dry-run results are unavailable right now. Drafts and approvals are not affected.</p>}
         {drafts.map((c) => {
           const d = (c.details ?? {}) as Record<string, unknown>;
           const pilot = d["channel"] === "Email" ? brevoById.get(c.id) : undefined;
           const state = c.approval_state ?? "";
+          const tpl = d["whatsapp_template"] && typeof d["whatsapp_template"] === "object" ? (d["whatsapp_template"] as Record<string, unknown>) : null;
+          const savedChannel = staffChannels.find((x) => x === d["channel"]);
+          const audience = savedAudienceIds(d);
+          const sp = savedPreviews[c.id];
+          const dryRun = broadcastById.get(c.id);
+          const canRequest = ["Draft", "Changes Requested"].includes(c.status) && !["Approved", "Awaiting approval"].includes(state);
           return (
             <article key={c.id} className="panel min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold [overflow-wrap:anywhere]">{c.title}</h3><span className="status-chip bg-secondary">{c.status}</span></div>
               <p className="mt-1 text-xs text-muted-foreground">{c.reference}, {String(d["channel"] ?? "Channel not recorded")}{state ? `, approval ${state}` : ""}</p>
               {typeof d["subject"] === "string" && d["subject"] && <p className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">{String(d["subject"])}</p>}
               {typeof d["content"] === "string" && <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{String(d["content"])}</p>}
-              {["Draft", "Changes Requested"].includes(c.status) && !["Approved", "Awaiting approval"].includes(state) && <Button className="mt-3" size="sm" variant="outline" disabled={busy === c.id} onClick={() => requestApproval(c.id)}><Send /> Request internal approval</Button>}
+              {tpl && <p className="mt-2 text-xs [overflow-wrap:anywhere]">WhatsApp template: {String(tpl["name"] ?? "name not recorded")}, language {String(tpl["language"] ?? "not recorded")}</p>}
+              {savedChannel && audience && <p className="mt-2 text-xs text-muted-foreground">Saved audience: {audience.ids === null ? "all permitted Test customers" : `${audience.ids.length} selected customers`}</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {savedChannel && audience && <Button size="sm" variant="outline" disabled={sp?.busy === true} onClick={() => previewSaved(c.id, savedChannel, audience.ids)}>{sp?.busy ? "Checking audience…" : "Preview saved audience"}</Button>}
+                {canRequest && <Button size="sm" variant="outline" disabled={busy === c.id} onClick={() => requestApproval(c.id)}><Send /> Request internal approval</Button>}
+              </div>
+              {canRequest && <p className="mt-2 text-xs text-muted-foreground">Approval stages a Test run only. Nothing is sent.</p>}
+              {sp?.error && <p role="alert" className="mt-2 text-xs text-danger">{sp.error}</p>}
+              {sp?.data && (
+                <div role="status" className="mt-2 rounded-md border bg-secondary p-3 text-xs">
+                  <p>{sp.data.reviewed} customers reviewed, {sp.data.eligible} eligible for {savedChannel}, {sp.data.excluded.reduce((t, x) => t + x.count, 0)} excluded.</p>
+                  {sp.data.excluded.map((x) => <p key={x.key} className="text-muted-foreground">{x.label}: {x.count}</p>)}
+                  <p className="mt-1">{sp.data.outboundSent ? "The preview reported an outbound send. Check this campaign before continuing." : "Nothing was sent."}</p>
+                </div>
+              )}
+              {dryRun && <BroadcastDryRun r={dryRun} />}
               {pilot && <BrevoStaffTest r={pilot} />}
             </article>
           );

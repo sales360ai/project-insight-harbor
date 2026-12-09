@@ -37,3 +37,45 @@ describe("staff Test outreach", () => {
     expect(() => readPreview({ outcomes: {} })).toThrow();
   });
 });
+
+import { readUploadMatch, savedAudienceIds, uploadDestinations, waTemplateError, outcomeLabel } from "@/lib/outreach-model";
+describe("outreach staff upload and WhatsApp template", () => {
+  it("reads only the channel's address column and ignores consent columns", () => {
+    const rows = [{ "\ufeffEmail Address": " a@x.com ", Mobile: "+919800000001", Consent: "yes" }, { "\ufeffEmail Address": "", Mobile: "98000", Consent: "yes" }];
+    expect(uploadDestinations(rows, "Email")).toEqual({ destinations: ["a@x.com"], blank: 1 });
+    expect(uploadDestinations(rows, "WhatsApp")).toEqual({ destinations: ["+919800000001", "98000"], blank: 0 });
+  });
+  it("rejects a missing column, an empty file and more than 5,000 rows", () => {
+    expect(uploadDestinations([{ Name: "A" }], "Email")).toHaveProperty("error");
+    expect(uploadDestinations([{ Email: "a@x.com" }], "WhatsApp")).toHaveProperty("error");
+    expect(uploadDestinations([], "Email")).toHaveProperty("error");
+    expect(uploadDestinations(Array.from({ length: 5001 }, () => ({ Email: "a@x.com" })), "Email")).toHaveProperty("error");
+  });
+  it("keeps a zero match as an empty list and refuses a payload without ids or counts", () => {
+    const zero = { customer_ids: [], reviewed: 3, matched: 0, unmatched: 2, invalid: 1, duplicate_rows: 0, ambiguous: 0 };
+    expect(readUploadMatch(zero).customer_ids).toEqual([]);
+    expect(() => readUploadMatch({ ...zero, customer_ids: null })).toThrow();
+    expect(() => readUploadMatch({ customer_ids: [] })).toThrow();
+    expect(() => readUploadMatch({ ...zero, customer_ids: ["a@x.com"] })).toThrow();
+  });
+  it("validates the WhatsApp template name and language", () => {
+    expect(waTemplateError("order_update_2", "en_US")).toBe("");
+    expect(waTemplateError("order_update", "hi")).toBe("");
+    expect(waTemplateError("Order Update", "en_US")).not.toBe("");
+    expect(waTemplateError("", "en_US")).not.toBe("");
+    expect(waTemplateError("order_update", "english")).not.toBe("");
+    expect(waTemplateError("order_update", "en-us")).not.toBe("");
+  });
+  it("reads the exact saved audience, keeping empty distinct from all", () => {
+    const id = "2bba8018-49f6-4a34-bcb3-3df33db54842";
+    expect(savedAudienceIds({ outreach_customer_ids: [] })).toEqual({ ids: [] });
+    expect(savedAudienceIds({ outreach_customer_ids: [id] })).toEqual({ ids: [id] });
+    expect(savedAudienceIds({ outreach_customer_ids: null })).toEqual({ ids: null });
+    expect(savedAudienceIds({ outreach_customer_ids: "all" })).toBeNull();
+  });
+  it("labels the deployed exclusion reasons", () => {
+    expect(outcomeLabel("opted_out")).toBe("Opted out");
+    expect(outcomeLabel("channel_consent_missing")).toBe("Missing permission for this channel");
+    expect(outcomeLabel("contact_not_permitted")).toBe("Missing contact permission");
+  });
+});

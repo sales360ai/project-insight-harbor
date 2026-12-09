@@ -51,7 +51,7 @@ export function draftIdKeeper(newId: () => string = () => crypto.randomUUID()) {
     done() { last = null; },
   };
 }
-const outcomeNames: Record<string, string> = { eligible: "Eligible", no_consent: "No consent", opted_out: "Opted out", missing_destination: "No address for this channel", missing_email: "No email address", missing_phone: "No phone number", duplicate_destination: "Duplicate address", not_permitted: "Not permitted", invalid_destination: "Invalid address", suppressed: "Suppressed" };
+const outcomeNames: Record<string, string> = { eligible: "Eligible", inactive_customer: "Inactive customer", contact_not_permitted: "Missing contact permission", channel_consent_missing: "Missing permission for this channel", no_consent: "No consent", opted_out: "Opted out", missing_destination: "No address for this channel", missing_email: "No email address", missing_phone: "No phone number", duplicate_destination: "Duplicate address", not_permitted: "Not permitted", invalid_destination: "Invalid address", suppressed: "Suppressed" };
 export const outcomeLabel = (k: string) => outcomeNames[k] ?? (k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()));
 /** Normalises the preview RPC payload; throws if counts are missing so staff never see invented numbers. */
 export function readPreview(v: unknown) {
@@ -63,4 +63,50 @@ export function readPreview(v: unknown) {
   if (Array.isArray(raw)) for (const x of raw) { const e = (x ?? {}) as Record<string, unknown>; const key = String(e["decision"] ?? e["outcome"] ?? e["reason"] ?? ""); const count = Number(e["count"] ?? 1); if (key) { const f = outcomes.find((y) => y.key === key); if (f) f.count += count; else outcomes.push({ key, label: outcomeLabel(key), count }); } }
   else if (raw && typeof raw === "object") for (const [key, c] of Object.entries(raw)) outcomes.push({ key, label: outcomeLabel(key), count: Number(c) || 0 });
   return { reviewed, eligible, excluded: outcomes.filter((x) => x.key !== "eligible"), outboundSent: o["outbound_sent"] === true };
+}
+
+export type UploadChannel = "Email" | "WhatsApp";
+export const UPLOAD_MAX_ROWS = 5000;
+export const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+const uploadColumns: Record<UploadChannel, string[]> = {
+  Email: ["email", "emailaddress", "emailid", "mail"],
+  WhatsApp: ["whatsapp", "whatsappnumber", "whatsappno", "mobile", "mobilenumber", "mobileno", "phone", "phonenumber", "phoneno"],
+};
+/** Reads only the destination column for the channel from an uploaded list. Consent or other columns are ignored and never grant permission. */
+export function uploadDestinations(rows: Record<string, unknown>[], channel: UploadChannel): { destinations: string[]; blank: number } | { error: string } {
+  if (!rows.length) return { error: "The file has no rows." };
+  if (rows.length > UPLOAD_MAX_ROWS) return { error: `The file has more than ${UPLOAD_MAX_ROWS.toLocaleString("en-IN")} rows. Split it and upload in parts.` };
+  const headers = new Map<string, string>();
+  for (const row of rows.slice(0, 50)) for (const k of Object.keys(row)) { const n = k.trim().toLowerCase().replace(/[^a-z]/g, ""); if (!headers.has(n)) headers.set(n, k); }
+  const column = uploadColumns[channel].map((n) => headers.get(n)).find((k) => k !== undefined);
+  if (column === undefined) return { error: channel === "Email" ? "No email column found. Add a column named Email." : "No WhatsApp, mobile or phone column found. Add a column named WhatsApp, Mobile or Phone." };
+  const destinations: string[] = []; let blank = 0;
+  for (const row of rows) { const v = String(row[column] ?? "").trim().slice(0, 320); if (v) destinations.push(v); else blank += 1; }
+  if (!destinations.length) return { error: "The address column is empty." };
+  return { destinations, blank };
+}
+export type UploadMatch = { customer_ids: string[]; reviewed: number; matched: number; unmatched: number; invalid: number; duplicate_rows: number; ambiguous: number };
+const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Normalises the upload-match RPC payload; throws when ids or counts are missing so an unchecked list is never treated as an audience. */
+export function readUploadMatch(v: unknown): UploadMatch {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const ids = o["customer_ids"];
+  if (!Array.isArray(ids) || ids.some((x) => typeof x !== "string" || !uuidRe.test(x))) throw new Error("The match returned no customer list.");
+  const n = (k: string) => { const x = o[k]; if (typeof x !== "number" || !Number.isFinite(x) || x < 0) throw new Error("The match returned no counts."); return x; };
+  return { customer_ids: ids as string[], reviewed: n("reviewed"), matched: n("matched"), unmatched: n("unmatched"), invalid: n("invalid"), duplicate_rows: n("duplicate_rows"), ambiguous: n("ambiguous") };
+}
+export const waTemplateNameRe = /^[a-z0-9_]{1,512}$/;
+export const waLanguageRe = /^[a-z]{2,3}(_[A-Z]{2})?$/;
+/** WhatsApp template rules: lowercase name with numbers/underscores, language like en_US or hi. Empty string means valid. */
+export function waTemplateError(name: string, language: string) {
+  if (!waTemplateNameRe.test(name)) return "Template name must use lowercase letters, numbers and underscores (1 to 512 characters).";
+  if (!waLanguageRe.test(language)) return "Language must be a code such as en_US or hi.";
+  return "";
+}
+/** The exact audience stored on a saved Test draft: an id list (possibly empty), or null for all permitted customers. */
+export function savedAudienceIds(details: unknown): { ids: string[] | null } | null {
+  const v = (details && typeof details === "object" ? (details as Record<string, unknown>) : {})["outreach_customer_ids"];
+  if (v === null || v === undefined) return { ids: null };
+  if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || !uuidRe.test(x))) return null;
+  return { ids: v as string[] };
 }
