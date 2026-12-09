@@ -41,3 +41,32 @@ export const saveOutreachDraft = createServerFn({ method: "POST" })
     if (r.error) { console.error("outreach save", r.error.code); throw new Error(friendly(r.error.message, "Could not save the Test draft. Try again.")); }
     return r.data as unknown as { id: string; reference: string; status: string; approval_state: string; outbound_sent: boolean };
   });
+
+export type BrevoTestResult = {
+  campaign_id: string; provider_status: string | null; sent: number | null; delivered: number | null; unsubscribed: number | null;
+  customer_recipient_count: number | null; staff_suppressed: boolean | null; reply_verified_at: string | null; report_updated_at: string | null;
+};
+const brevoColumns = "campaign_id,provider_status,sent,delivered,unsubscribed,customer_recipient_count,staff_suppressed,reply_verified_at,report_updated_at";
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+
+/** Read-only: Brevo staff-only pilot results for the caller's already-scoped saved Test Email campaigns (row-scoped view, caller's client). */
+export const outreachBrevoResults = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v) => z.object({ campaign_ids: z.array(z.string().uuid()).min(1).max(200) }).parse(v))
+  .handler(async ({ context, data }): Promise<{ results: BrevoTestResult[]; error: string | null }> => {
+    const wanted = new Set(data.campaign_ids);
+    // The view is not in the generated types yet; the row shape is declared locally above.
+    const r = await (context.supabase as unknown as { from: (t: string) => { select: (c: string) => { in: (c: string, v: string[]) => PromiseLike<{ data: unknown; error: { code?: string } | null }> } } })
+      .from("command_outreach_brevo_test_results").select(brevoColumns).in("campaign_id", data.campaign_ids);
+    if (r.error) { console.error("outreach brevo results", r.error.code); return { results: [], error: "Brevo staff test results are unavailable right now." }; }
+    const rows = Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : [];
+    return {
+      error: null,
+      results: rows.filter((x) => typeof x["campaign_id"] === "string" && wanted.has(x["campaign_id"])).map((x) => ({
+        campaign_id: x["campaign_id"] as string, provider_status: str(x["provider_status"]), sent: num(x["sent"]), delivered: num(x["delivered"]), unsubscribed: num(x["unsubscribed"]),
+        customer_recipient_count: num(x["customer_recipient_count"]), staff_suppressed: typeof x["staff_suppressed"] === "boolean" ? x["staff_suppressed"] : null,
+        reply_verified_at: str(x["reply_verified_at"]), report_updated_at: str(x["report_updated_at"]),
+      })),
+    };
+  });

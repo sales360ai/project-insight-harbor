@@ -100,3 +100,17 @@ describe("Phase 3 business controls", () => {
       "Reopening",
     ));
 });
+
+import { callCategory as cat } from "@/lib/engagement-model";
+describe("call tab categories", () => {
+  const el = (details: Record<string, unknown>) => ({ source: "ElevenLabs", title: "Meera Customer Support Agent", details: { provider: "ElevenLabs", ...details } });
+  it("gives each call exactly one home from provider metadata only", () => {
+    expect(cat(el({ voice_agent_role: "Customer Support", voice_agent: "Meera Customer Support Agent" }))).toBe("Customer Support · Meera");
+    expect(cat(el({ voice_agent: "Sales360 Customer Advisor" }))).toBe("Customer Advisor");
+    expect(cat(el({ voice_agent: "Meera Customer Support Agent" }))).toBe("Other calls");
+    expect(cat(el({ voice_agent: "sales360 customer advisor" }))).toBe("Other calls");
+    expect(cat({ source: "Manual", details: { provider: "ElevenLabs", voice_agent: "Sales360 Customer Advisor" } })).toBe("Other calls");
+    expect(cat({ source: "ElevenLabs", details: { voice_agent: "Sales360 Customer Advisor", transcript: "Meera" } })).toBe("Other calls");
+    expect(cat({ source: "ElevenLabs", details: null })).toBe("Other calls");
+  });
+});

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { previewOutreachAudience, saveOutreachDraft } from "@/lib/outreach.functions";
+import { useQuery } from "@tanstack/react-query";
+import { outreachBrevoResults, previewOutreachAudience, saveOutreachDraft, type BrevoTestResult } from "@/lib/outreach.functions";
 import { requestEngagementApproval } from "@/lib/engagement.functions";
 import { draftIdKeeper, readPreview, staffChannels, staffCustomers, staffDrafts, type StaffOutreachChannel } from "@/lib/outreach-model";
 import type { CommandRecord } from "@/lib/command-model";
@@ -186,6 +187,26 @@ function CampaignBuilder({ kind, prospects, segments, campaigns, onSave, onUpdat
 }
 
 type Preview = ReturnType<typeof readPreview>;
+const ist = (v: string) => { const t = new Date(v); return Number.isNaN(t.getTime()) ? "time not recorded" : `${t.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST`; };
+function BrevoStaffTest({ r }: { r: BrevoTestResult }) {
+  const n = (v: number | null) => (v === null ? "Not reported" : String(v));
+  return (
+    <section aria-label="Brevo staff test" className="mt-3 rounded-md border bg-secondary p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-semibold">Brevo staff test</h4>
+        <span className="status-chip bg-background">{r.provider_status ?? "Status not reported"}</span>
+      </div>
+      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
+        {([["Sent", r.sent], ["Delivered", r.delivered], ["Unsubscribed", r.unsubscribed], ["Customer recipients", r.customer_recipient_count]] as const).map(([k, v]) => (
+          <div key={k} className="min-w-0"><dt className="text-muted-foreground">{k}</dt><dd className="font-semibold">{n(v)}</dd></div>
+        ))}
+      </dl>
+      <p className="mt-2">{r.reply_verified_at ? `Reply verified ${ist(r.reply_verified_at)}` : "Reply not verified"}</p>
+      <p>{r.staff_suppressed === null ? "Staff suppression not reported" : r.staff_suppressed ? "Staff test address suppressed" : "Staff test address not suppressed"}</p>
+      {r.report_updated_at && <p className="text-muted-foreground">Report updated {ist(r.report_updated_at)}</p>}
+    </section>
+  );
+}
 function StaffOutreach({ kind, records }: { kind: OutreachKind; records: CommandRecord[] }) {
   const { refreshRecords } = useWorkspace();
   const preview = useServerFn(previewOutreachAudience);
@@ -196,6 +217,17 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
     const ch = String((r.details as Record<string, unknown> | null)?.["channel"] ?? "");
     return kind === "Newsletter" ? ch === "Email" || ch === "" : true;
   }), [records, kind]);
+  const brevoFn = useServerFn(outreachBrevoResults);
+  const emailIds = useMemo(() => drafts.filter((r) => (r.details as Record<string, unknown> | null)?.["channel"] === "Email").map((r) => r.id).sort().slice(0, 200), [drafts]);
+  const brevo = useQuery({
+    queryKey: ["outreach-brevo-test", emailIds],
+    queryFn: () => brevoFn({ data: { campaign_ids: emailIds } }),
+    enabled: emailIds.length > 0,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const brevoById = useMemo(() => new Map((brevo.data?.results ?? []).map((x) => [x.campaign_id, x])), [brevo.data]);
+  const brevoError = emailIds.length > 0 && (brevo.isError || !!brevo.data?.error);
   const [name, setName] = useState("");
   const [channel, setChannel] = useState<StaffOutreachChannel>("Email");
   const ch: StaffOutreachChannel = kind === "Newsletter" ? "Email" : channel;
@@ -287,8 +319,10 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
       <div className="min-w-0 space-y-3">
         <h2 className="font-display text-xl font-bold">{kind === "Campaign" ? "Campaigns" : "Newsletters"}</h2>
         {!drafts.length && <p className="text-sm text-muted-foreground">No Test {kind.toLowerCase()} drafts yet.</p>}
+        {brevoError && <p role="status" className="text-xs text-muted-foreground">Brevo staff test results are unavailable right now. Drafts and approvals are not affected.</p>}
         {drafts.map((c) => {
           const d = (c.details ?? {}) as Record<string, unknown>;
+          const pilot = d["channel"] === "Email" ? brevoById.get(c.id) : undefined;
           const state = c.approval_state ?? "";
           return (
             <article key={c.id} className="panel min-w-0">
@@ -297,6 +331,7 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
               {typeof d["subject"] === "string" && d["subject"] && <p className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">{String(d["subject"])}</p>}
               {typeof d["content"] === "string" && <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{String(d["content"])}</p>}
               {["Draft", "Changes Requested"].includes(c.status) && !["Approved", "Awaiting approval"].includes(state) && <Button className="mt-3" size="sm" variant="outline" disabled={busy === c.id} onClick={() => requestApproval(c.id)}><Send /> Request internal approval</Button>}
+              {pilot && <BrevoStaffTest r={pilot} />}
             </article>
           );
         })}

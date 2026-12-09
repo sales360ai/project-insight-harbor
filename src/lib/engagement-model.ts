@@ -316,3 +316,21 @@ export function validateEngagement(
   )
     throw new Error("A reason is required.");
 }
+
+export const callTabs = ["Customer Support · Meera", "Customer Advisor", "Other calls"] as const;
+export type CallTab = (typeof callTabs)[number];
+type CallLike = { source?: string | null; details?: unknown };
+/** One home per call, decided only by trusted provider metadata; never by customer name, title or transcript. */
+export function callCategory(r: CallLike): CallTab {
+  const d = (r.details && typeof r.details === "object" && !Array.isArray(r.details) ? r.details : {}) as Record<string, unknown>;
+  if (r.source !== "ElevenLabs" || d["provider"] !== "ElevenLabs") return "Other calls";
+  if (d["voice_agent_role"] === "Customer Support" && d["voice_agent"] === "Meera Customer Support Agent") return "Customer Support · Meera";
+  if (d["voice_agent"] === "Sales360 Customer Advisor") return "Customer Advisor";
+  return "Other calls";
+}
+/** A provider-saved staff Test call with a protected recording (same rule as the recording link). */
+export function isSavedTestRecording(r: CallLike & { module?: string; environment?: string; is_demo?: boolean; status?: string; reference?: string | null }) {
+  const d = (r.details && typeof r.details === "object" && !Array.isArray(r.details) ? r.details : {}) as Record<string, unknown>;
+  return r.module === "calls" && r.environment === "Test" && r.is_demo === false && r.source === "ElevenLabs" && r.status === "Recorded" &&
+    d["provider"] === "ElevenLabs" && d["provider_event_type"] === "post_call_transcription" && d["recording_available"] === true && /^EL-T-[a-f0-9]{64}$/.test(r.reference ?? "");
+}

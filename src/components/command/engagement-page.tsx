@@ -24,6 +24,10 @@ import {
   eligibility,
   segments,
   segmentCustomers,
+  callTabs,
+  callCategory,
+  isSavedTestRecording,
+  type CallTab,
   type EngagementModule,
 } from "@/lib/engagement-model";
 import { getWorkspace } from "@/lib/command.functions";
@@ -50,9 +54,22 @@ export function EngagementPage({
   const current = fresh ?? records;
   const [search, setSearch] = useState(q);
   const [status, setStatus] = useState("All statuses");
-  const [tab, setTab] = useState(
-    module === "calls" ? "Call records" : module === "campaigns" ? "Campaigns" : "All records",
-  );
+  const [tab, setTab] = useState<string>(() => {
+    if (module === "campaigns") return "Campaigns";
+    if (module !== "calls") return "All records";
+    const needle = q.trim().toLowerCase();
+    const hit = needle
+      ? records.find(
+          (r) =>
+            r.module === "calls" &&
+            [r.title, r.reference, r.owner_name, JSON.stringify(r.details)]
+              .join(" ")
+              .toLowerCase()
+              .includes(needle),
+        )
+      : undefined;
+    return hit ? callCategory(hit) : callTabs[0];
+  });
   const [selected, setSelected] = useState<CommandRecord | null>(null);
   const [form, setForm] = useState<EngagementSeed | null>(null);
   const [sales, setSales] = useState<SalesFormSeed | null>(null);
@@ -76,8 +93,11 @@ export function EngagementPage({
   const base = current.filter(
     (r) => r.module === module && (module !== "ai" || detailsOf(r)["purpose"]),
   );
+  const callTab = module === "calls" && (callTabs as readonly string[]).includes(tab);
+  const savedTestCalls = module === "calls" && !test ? base.filter(isSavedTestRecording) : [];
   const rows = base.filter(
     (r) =>
+      (!callTab || callCategory(r) === (tab as CallTab)) &&
       [r.title, r.reference, r.owner_name, JSON.stringify(r.details)]
         .join(" ")
         .toLowerCase()
@@ -188,7 +208,20 @@ export function EngagementPage({
               </div>
             ))}
           </div>
-          {module !== "inbox" && (
+          {savedTestCalls.length > 0 ? (
+            <div
+              role="status"
+              className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y py-3 text-xs text-muted-foreground"
+            >
+              <span className="flex items-center gap-2">
+                <span className="size-1.5 rounded-full bg-primary" />
+                Test results: {savedTestCalls.length} saved ElevenLabs Test{" "}
+                {savedTestCalls.length === 1 ? "recording" : "recordings"} with summary and
+                protected playback.
+              </span>
+              <span>Test only. Calling controls are reviewed separately.</span>
+            </div>
+          ) : module !== "inbox" && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y py-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-2">
                 <span className="size-1.5 rounded-full bg-primary" />
@@ -215,9 +248,13 @@ export function EngagementPage({
           ) : (
             <>
               {module === "calls" && (
-                <div className="mb-5 flex flex-wrap gap-1 border-b">
+                <div
+                  role="tablist"
+                  aria-label="Calls sections"
+                  className="mb-5 flex flex-wrap gap-1 border-b"
+                >
                   {[
-                    "Call records",
+                    ...callTabs,
                     "Sales Mentor",
                     ...(can("configure") ? ["Calling Controls"] : []),
                   ].map((t) => (
@@ -225,11 +262,18 @@ export function EngagementPage({
                       key={t}
                       size="sm"
                       variant="ghost"
+                      role="tab"
+                      aria-selected={tab === t}
                       className={tab === t ? "bg-accent text-primary" : ""}
                       onClick={() => setTab(t)}
                     >
                       {t === "Calling Controls" && <Settings2 />}
                       {t}
+                      {(callTabs as readonly string[]).includes(t) && (
+                        <span className="text-xs text-muted-foreground">
+                          {base.filter((r) => callCategory(r) === t).length}
+                        </span>
+                      )}
                     </Button>
                   ))}
                 </div>
@@ -596,7 +640,15 @@ export function EngagementPage({
                       </div>
                       {!rows.length && (
                         <p className="py-16 text-center text-xs text-muted-foreground">
-                          No enquiries match these filters.
+                          {!callTab
+                            ? "No enquiries match these filters."
+                            : base.some((r) => callCategory(r) === tab)
+                              ? "No calls in this tab match these filters."
+                              : tab === "Customer Support · Meera"
+                                ? "No Customer Support calls from Meera have been saved yet."
+                                : tab === "Customer Advisor"
+                                  ? "No Customer Advisor calls have been saved yet."
+                                  : "No other calls have been recorded."}
                         </p>
                       )}
                     </section>
