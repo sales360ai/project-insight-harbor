@@ -512,7 +512,43 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      command_outreach_brevo_test_results: {
+        Row: {
+          campaign_id: string | null
+          customer_recipient_count: number | null
+          delivered: number | null
+          provider_status: string | null
+          reply_verified_at: string | null
+          report_updated_at: string | null
+          sent: number | null
+          staff_suppressed: boolean | null
+          unsubscribed: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          customer_recipient_count?: never
+          delivered?: never
+          provider_status?: never
+          reply_verified_at?: string | null
+          report_updated_at?: string | null
+          sent?: never
+          staff_suppressed?: never
+          unsubscribed?: never
+        }
+        Update: {
+          campaign_id?: string | null
+          customer_recipient_count?: never
+          delivered?: never
+          provider_status?: never
+          reply_verified_at?: string | null
+          report_updated_at?: string | null
+          sent?: never
+          staff_suppressed?: never
+          unsubscribed?: never
+        }
+        Relationships: []
+      }
     }
     Functions: {
       command_assignable_staff: {
