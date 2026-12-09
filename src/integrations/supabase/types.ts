@@ -638,6 +638,10 @@ export type Database = {
         }
         Returns: Json
       }
+      command_record_elevenlabs_support_test_event: {
+        Args: { _event: Json }
+        Returns: Json
+      }
       command_record_elevenlabs_test_call: {
         Args: { _event: Json }
         Returns: Json
