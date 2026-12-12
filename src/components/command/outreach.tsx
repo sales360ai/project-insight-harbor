@@ -61,7 +61,7 @@ export function OutreachPage() {
     <CommandShell test={!workspace} records={workspace?.records ?? []}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="command-title">Outreach</h1>
+          <p className="mb-2 text-xs text-muted-foreground">Communication / Outreach</p><h1 className="command-title">Outreach</h1>
           <p className="mt-2 text-sm text-muted-foreground">Prospect lists, segments, email and WhatsApp campaigns and newsletters, separate from leads and customers.</p>
         </div>
         <span className="rounded-md border bg-warning-soft px-4 py-2 text-sm font-semibold text-warning">{workspace ? "Staff Test workspace" : "Demo workspace"}</span>
@@ -72,14 +72,14 @@ export function OutreachPage() {
 
       {tab === "Prospects" && (
         <section className="min-w-0 space-y-5">
-          <div className="panel flex flex-wrap items-end gap-3">
-            <label className="min-w-0 flex-1 text-sm font-semibold">Segment for rows without one
+          <div className="panel flex flex-wrap items-end gap-3 p-5">
+            <label className="min-w-0 flex-1 basis-60 text-sm font-semibold">Segment for rows without one
               <input className={`${input} mt-2`} value={importSegment} placeholder="For example Trade fair 2026" onChange={(e) => setImportSegment(e.target.value)} />
             </label>
             <Button onClick={() => file.current?.click()}><Upload /> Import CSV or Excel</Button>
           </div>
           <p className="text-xs text-muted-foreground">Columns: name, email, phone (with +country code), company, segment, consent. Consent must say yes to be contacted; blank means Unknown. Duplicates are skipped.</p>
-          {skipped.length > 0 && <ul className="panel space-y-1 text-sm">{skipped.slice(0, 20).map((s) => <li key={s.row}>Row {s.row}: {s.reason}</li>)}{skipped.length > 20 && <li>and {skipped.length - 20} more</li>}</ul>}
+          {skipped.length > 0 && <ul className="panel space-y-1 p-5 text-sm">{skipped.slice(0, 20).map((s) => <li key={s.row}>Row {s.row}: {s.reason}</li>)}{skipped.length > 20 && <li>and {skipped.length - 20} more</li>}</ul>}
           <div className="flex flex-wrap gap-3">
             <input className={`${input} max-w-xs`} aria-label="Search prospects" placeholder="Search prospects…" value={search} onChange={(e) => setSearch(e.target.value)} />
             <select className="filter-select" aria-label="Segment" value={segmentFilter} onChange={(e) => setSegmentFilter(e.target.value)}>
@@ -87,15 +87,15 @@ export function OutreachPage() {
             </select>
           </div>
           <div className="panel overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <thead><tr className="text-left text-muted-foreground"><th className="p-2">Name</th><th className="p-2">Company</th><th className="p-2">Email</th><th className="p-2">Phone</th><th className="p-2">Segment</th><th className="p-2">Consent</th><th className="p-2"><span className="sr-only">Remove</span></th></tr></thead>
               <tbody>
                 {shown.map((p) => (
                   <tr key={p.id} className="border-t">
-                    <td className="p-2 font-semibold">{p.name}</td><td className="p-2">{p.company || "Not given"}</td>
-                    <td className="p-2 [overflow-wrap:anywhere]">{p.email || "Not given"}</td><td className="p-2">{p.phone || "Not given"}</td>
-                    <td className="p-2">{p.segment}</td>
-                    <td className="p-2"><span className={`status-chip ${p.consent === "Opted in" ? "bg-success-soft text-success" : p.consent === "Opted out" ? "bg-danger-soft text-danger" : "bg-secondary"}`}>{p.consent}</span></td>
+                    <td data-label="Name" className="font-semibold">{p.name}</td><td data-label="Company">{p.company || "Not given"}</td>
+                    <td data-label="Email" className="[overflow-wrap:anywhere] md:min-w-48">{p.email || "Not given"}</td><td data-label="Phone" className="whitespace-nowrap">{p.phone || "Not given"}</td>
+                    <td data-label="Segment">{p.segment}</td>
+                    <td data-label="Consent"><span className={`status-chip ${p.consent === "Opted in" ? "bg-success-soft text-success" : p.consent === "Opted out" ? "bg-danger-soft text-danger" : "bg-secondary"}`}>{p.consent}</span></td>
                     <td className="p-2"><Button size="icon" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => setProspects((x) => x.filter((y) => y.id !== p.id))}><Trash2 /></Button></td>
                   </tr>
                 ))}
@@ -111,7 +111,7 @@ export function OutreachPage() {
           {segments.map((s) => {
             const list = prospects.filter((p) => p.segment === s);
             return (
-              <article key={s} className="panel min-w-0">
+              <article key={s} className="panel min-w-0 p-5">
                 <h2 className="font-display text-lg font-bold">{s}</h2>
                 <p className="mt-2 text-sm">{list.length} prospects</p>
                 <p className="mt-1 text-xs text-muted-foreground">{reachable(prospects, s, "Email").length} reachable by email, {reachable(prospects, s, "WhatsApp").length} by WhatsApp</p>
@@ -151,7 +151,7 @@ function CampaignBuilder({ kind, prospects, segments, campaigns, onSave, onUpdat
   }
   return (
     <section className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="panel min-w-0 space-y-4">
+      <div className="panel min-w-0 space-y-4 p-5">
         <h2 className="font-display text-xl font-bold">New {kind.toLowerCase()}</h2>
         <label className="block text-sm font-semibold">Name<input className={`${input} mt-2`} value={name} onChange={(e) => setName(e.target.value)} /></label>
         {kind === "Campaign" && (
@@ -172,7 +172,7 @@ function CampaignBuilder({ kind, prospects, segments, campaigns, onSave, onUpdat
         <h2 className="font-display text-xl font-bold">{kind === "Campaign" ? "Campaigns" : "Newsletters"}</h2>
         {!campaigns.length && <p className="text-sm text-muted-foreground">No {kind.toLowerCase()}s yet.</p>}
         {campaigns.map((c) => (
-          <article key={c.id} className="panel min-w-0">
+          <article key={c.id} className="panel min-w-0 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold [overflow-wrap:anywhere]">{c.name}</h3><span className="status-chip bg-secondary">{c.status}</span></div>
             <p className="mt-1 text-xs text-muted-foreground">{c.channel}, {c.segment}, {c.audience} recipients</p>
             {c.subject && <p className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">{c.subject}</p>}
@@ -360,7 +360,7 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
   }
   return (
     <section className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="panel min-w-0 space-y-4">
+      <div className="panel min-w-0 space-y-4 p-5">
         <h2 className="font-display text-xl font-bold">New Test {kind.toLowerCase()}</h2>
         <label className="block text-sm font-semibold">Name<input maxLength={200} className={`${input} mt-2`} value={name} onChange={(e) => setName(e.target.value)} /></label>
         {kind === "Campaign" && (
@@ -445,7 +445,7 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
           const dryRun = broadcastById.get(c.id);
           const canRequest = ["Draft", "Changes Requested"].includes(c.status) && !["Approved", "Awaiting approval"].includes(state);
           return (
-            <article key={c.id} className="panel min-w-0">
+            <article key={c.id} className="panel min-w-0 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold [overflow-wrap:anywhere]">{c.title}</h3><span className="status-chip bg-secondary">{c.status}</span></div>
               <p className="mt-1 text-xs text-muted-foreground">{c.reference}, {String(d["channel"] ?? "Channel not recorded")}{state ? `, approval ${state}` : ""}</p>
               {typeof d["subject"] === "string" && d["subject"] && <p className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">{String(d["subject"])}</p>}

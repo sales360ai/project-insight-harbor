@@ -34,7 +34,7 @@ export function StepBar({
   onStep: (n: number) => void;
 }) {
   return (
-    <div className="mb-6 flex w-full min-w-0 max-w-full overflow-x-auto border-b pb-3">
+    <div className="mb-6 flex w-full min-w-0 max-w-full flex-wrap gap-y-1 border-b pb-3">
       {steps.map((name, i) => (
         <Button
           key={name}

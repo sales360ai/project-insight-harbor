@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Check, ChevronRight } from "lucide-react";
 export function FlowSteps({ steps, current }: { steps: string[]; current: number }) {
   return (
-    <ol className="workflow-steps mb-6 flex gap-2 overflow-x-auto border-y py-4">
+    <ol className="workflow-steps mb-6 flex flex-wrap gap-x-2 gap-y-3 border-y py-4">
       {steps.map((s, i) => (
         <li
           key={s}

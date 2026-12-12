@@ -161,7 +161,7 @@ function RecordReportsView({
           </Button>
         </div>
       </div>
-      <div className="report-filters mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
+      <div className="report-filters mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
         <label className="text-xs">
           From
           <input

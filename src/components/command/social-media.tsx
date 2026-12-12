@@ -400,6 +400,7 @@ export function SocialMediaPage() {
     <CommandShell test={!workspace} records={workspace?.records ?? []}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
+          <p className="mb-2 text-xs text-muted-foreground">Communication / Social Media</p>
           <h1 className="command-title">Social Media</h1>
           <p className="mt-2 text-sm text-muted-foreground">Ecommerce Sales Cloud</p>
         </div>
