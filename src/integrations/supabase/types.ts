@@ -302,6 +302,48 @@ export type Database = {
         }
         Relationships: []
       }
+      command_outreach_broadcast_test_results: {
+        Row: {
+          batch_id: string
+          campaign_id: string
+          channel: string
+          completed_at: string
+          eligible: number
+          simulated: number
+          state: string
+          template_verified: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          campaign_id: string
+          channel: string
+          completed_at?: string
+          eligible: number
+          simulated: number
+          state: string
+          template_verified?: boolean
+        }
+        Update: {
+          batch_id?: string
+          campaign_id?: string
+          channel?: string
+          completed_at?: string
+          eligible?: number
+          simulated?: number
+          state?: string
+          template_verified?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "command_outreach_broadcast_test_results_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "command_records"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       command_permissions: {
         Row: {
           actions: string[]
@@ -450,6 +492,166 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      command_social_drafts: {
+        Row: {
+          created_at: string
+          id: string
+          owner_id: string
+          payload: NonNullable<Json>
+          team: string | null
+          title: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          owner_id: string
+          payload: NonNullable<Json>
+          team?: string | null
+          title: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          owner_id?: string
+          payload?: NonNullable<Json>
+          team?: string | null
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "command_social_drafts_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "staff_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      command_social_network: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          next_follow_up: string | null
+          notes: string
+          owner_id: string
+          profile_url: string | null
+          status: string
+          team: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name: string
+          next_follow_up?: string | null
+          notes?: string
+          owner_id: string
+          profile_url?: string | null
+          status?: string
+          team?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          next_follow_up?: string | null
+          notes?: string
+          owner_id?: string
+          profile_url?: string | null
+          status?: string
+          team?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "command_social_network_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "staff_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      command_social_posts: {
+        Row: {
+          caption: string
+          channel: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          draft_id: string
+          draft_version: number
+          id: string
+          media: NonNullable<Json>
+          processed_at: string | null
+          scheduled_at: string | null
+          status: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          caption: string
+          channel: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          draft_id: string
+          draft_version: number
+          id?: string
+          media: NonNullable<Json>
+          processed_at?: string | null
+          scheduled_at?: string | null
+          status?: string
+          title: string
+        }
+        Update: {
+          caption?: string
+          channel?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          draft_id?: string
+          draft_version?: number
+          id?: string
+          media?: NonNullable<Json>
+          processed_at?: string | null
+          scheduled_at?: string | null
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "command_social_posts_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "staff_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "command_social_posts_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "command_social_drafts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       command_user_roles: {
         Row: {
@@ -614,6 +816,10 @@ export type Database = {
         Args: { _key: string; _success: boolean }
         Returns: undefined
       }
+      command_match_outreach_upload_test: {
+        Args: { _channel: string; _destinations: string[] }
+        Returns: Json
+      }
       command_outreach_audience_test: {
         Args: { _channel: string; _customer_ids?: string[]; _demo?: boolean }
         Returns: {
@@ -691,6 +897,10 @@ export type Database = {
         Args: { _channel: string; _demo: boolean }
         Returns: Json
       }
+      command_run_outreach_broadcast_test: {
+        Args: { _channel: string; _max?: number }
+        Returns: Json
+      }
       command_sales_recovery_staff_review_test: {
         Args: { _demo: boolean; _opportunity_id: string }
         Returns: Json
@@ -711,9 +921,82 @@ export type Database = {
         }
         Returns: Json
       }
+      command_save_outreach_draft_with_template_test: {
+        Args: {
+          _channel: string
+          _customer_ids?: string[]
+          _draft_id: string
+          _message: string
+          _scheduled_at?: string
+          _subject: string
+          _title: string
+          _wa_template?: Json
+        }
+        Returns: Json
+      }
       command_scope: {
         Args: { _assigned: string; _team: string }
         Returns: boolean
+      }
+      command_social_post_action_test: {
+        Args: {
+          _action: string
+          _note?: string
+          _post_id: string
+          _scheduled_at?: string
+        }
+        Returns: {
+          caption: string
+          channel: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          draft_id: string
+          draft_version: number
+          id: string
+          media: NonNullable<Json>
+          processed_at: string | null
+          scheduled_at: string | null
+          status: string
+          title: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "command_social_posts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      command_social_submit_test: {
+        Args: {
+          _channels: string[]
+          _draft_id: string
+          _scheduled_at?: string
+          _version: number
+        }
+        Returns: {
+          caption: string
+          channel: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          draft_id: string
+          draft_version: number
+          id: string
+          media: NonNullable<Json>
+          processed_at: string | null
+          scheduled_at: string | null
+          status: string
+          title: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "command_social_posts"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       command_staff_change: {
         Args: {
