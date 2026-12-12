@@ -3,14 +3,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { matchOutreachUpload, outreachBrevoResults, outreachBroadcastResults, previewOutreachAudience, saveOutreachDraft, type BrevoTestResult, type BroadcastTestResult } from "@/lib/outreach.functions";
 import { requestEngagementApproval } from "@/lib/engagement.functions";
-import { draftIdKeeper, readPreview, readUploadMatch, savedAudienceIds, staffChannels, staffCustomers, staffDrafts, uploadDestinations, waTemplateError, UPLOAD_MAX_BYTES, type StaffOutreachChannel, type UploadMatch } from "@/lib/outreach-model";
+import { columnLabel, draftIdKeeper, mappedRow, mappingFields, mappingProblem, readPreview, readUploadMatch, rowOutcomeLabel, savedAudienceIds, staffChannels, staffCustomers, staffDrafts, suggestMapping, toUploadTable, uploadPreview, waTemplateError, UPLOAD_MAX_BYTES, type ColumnMapping, type StaffOutreachChannel, type UploadChannel, type UploadMatch, type UploadPreview, type UploadTable } from "@/lib/outreach-model";
 import type { CommandRecord } from "@/lib/command-model";
 import { Upload, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "./admin-common";
 import { CommandShell } from "./shell";
 import { useWorkspace } from "./workspace";
-import { mapProspects, reachable, sampleProspects, type OutreachCampaign, type OutreachChannel, type OutreachKind, type Prospect } from "@/lib/outreach-model";
+import { channelConsent, mergeProspects, reachable, sampleProspects, type OutreachCampaign, type OutreachChannel, type OutreachKind, type Prospect } from "@/lib/outreach-model";
 
 const tabs = ["Prospects", "Segments", "Campaigns", "Newsletters"] as const;
 const input = "h-11 w-full rounded-md border bg-background px-3 text-sm";
@@ -22,7 +22,9 @@ export function OutreachPage() {
   const [campaigns, setCampaigns] = useState<OutreachCampaign[]>([]);
   const [importSegment, setImportSegment] = useState("");
   const [notice, setNotice] = useState("");
-  const [skipped, setSkipped] = useState<{ row: number; reason: string }[]>([]);
+  const [importError, setImportError] = useState("");
+  const [pending, setPending] = useState<{ id: number; fileName: string; table: UploadTable } | null>(null);
+  const [importChannel, setImportChannel] = useState<UploadChannel>("Email");
   const [search, setSearch] = useState("");
   const [segmentFilter, setSegmentFilter] = useState("All prospects");
   const file = useRef<HTMLInputElement>(null);
@@ -30,29 +32,16 @@ export function OutreachPage() {
 
   async function importFile(f: File | undefined) {
     if (!f) return;
-    if (f.size > 5 * 1024 * 1024) return setNotice("File is larger than 5 MB. Split it and import in parts.");
-    try {
-      let rows: Record<string, unknown>[];
-      if (/\.csv$/i.test(f.name)) {
-        const Papa = (await import("papaparse")).default;
-        const res = Papa.parse<Record<string, unknown>>(await f.text(), { header: true, skipEmptyLines: true });
-        if (res.errors.length) return setNotice(`Could not read the CSV: ${res.errors[0]?.message ?? "format error"}`);
-        rows = res.data;
-      } else {
-        const XLSX = await import("xlsx");
-        const wb = XLSX.read(await f.arrayBuffer());
-        const sheet = wb.Sheets[wb.SheetNames[0] ?? ""];
-        rows = sheet ? XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: false }) : [];
-      }
-      const { added, skipped } = mapProspects(rows, importSegment.trim(), prospects);
-      setProspects((p) => [...p, ...added]);
-      setSkipped(skipped);
-      setNotice(`${rows.length} rows read: ${added.length} prospects added, ${skipped.length} skipped.`);
-    } catch {
-      setNotice("Could not read this file. Use CSV or Excel (.xlsx).");
-    } finally {
-      if (file.current) file.current.value = "";
-    }
+    setNotice(""); setImportError(""); setPending(null);
+    try { setPending({ id: Date.now(), fileName: f.name, table: await readListTable(f, /\.(csv|xlsx|xls)$/i) }); }
+    catch (e) { setImportError(e instanceof Error ? e.message : unreadable); }
+  }
+  function confirmImport(mapping: ColumnMapping) {
+    if (!pending) return;
+    const r = mergeProspects(prospects, pending.table, mapping, importSegment.trim());
+    setProspects(r.prospects);
+    setNotice(`${pending.table.rows.length} rows read: ${r.added} prospects added, ${r.updated} existing prospects marked opted out, ${r.unchanged} already on the list and left as they were, ${r.skipped} skipped for a missing name or no valid email or phone.${workspace ? " This list is kept on this page only and is not saved to Test yet." : ""}`);
+    setPending(null);
   }
 
   const shown = prospects.filter((p) => (segmentFilter === "All prospects" || p.segment === segmentFilter) && [p.name, p.email, p.phone, p.company].join(" ").toLowerCase().includes(search.toLowerCase()));
@@ -68,7 +57,7 @@ export function OutreachPage() {
       </div>
       <Tabs tabs={tabs} active={tab} onChange={(t) => { setTab(t); setNotice(""); }} />
       {notice && <p role="status" className="mb-5 rounded-md border bg-secondary p-4 text-sm">{notice}</p>}
-      <input ref={file} type="file" className="hidden" aria-label="Import prospects file" accept=".csv,.xlsx,.xls" onChange={(e) => importFile(e.target.files?.[0])} />
+      <input ref={file} type="file" className="hidden" aria-label="Import prospects file" accept=".csv,.xlsx,.xls" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void importFile(f); }} />
 
       {tab === "Prospects" && (
         <section className="min-w-0 space-y-5">
@@ -78,8 +67,9 @@ export function OutreachPage() {
             </label>
             <Button onClick={() => file.current?.click()}><Upload /> Import CSV or Excel</Button>
           </div>
-          <p className="text-xs text-muted-foreground">Columns: name, email, phone (with +country code), company, segment, consent. Consent must say yes to be contacted; blank means Unknown. Duplicates are skipped.</p>
-          {skipped.length > 0 && <ul className="panel space-y-1 p-5 text-sm">{skipped.slice(0, 20).map((s) => <li key={s.row}>Row {s.row}: {s.reason}</li>)}{skipped.length > 20 && <li>and {skipped.length - 20} more</li>}</ul>}
+          <p className="text-xs text-muted-foreground">After you choose a file you pick which column holds the name, email, phone (with +country code), company, segment and permission. Permission must say yes to be contacted; blank or unclear stays Unknown. Importing again keeps existing prospects and their opt-outs.</p>
+          {importError && <p role="alert" className="rounded-md border bg-danger-soft p-4 text-sm text-danger">{importError}</p>}
+          {pending && <ListImport key={pending.id} purpose="prospects" fileName={pending.fileName} table={pending.table} channel={importChannel} onChannel={setImportChannel} confirmed={false} onCancel={() => setPending(null)} onConfirm={confirmImport} />}
           <div className="flex flex-wrap gap-3">
             <input className={`${input} max-w-xs`} aria-label="Search prospects" placeholder="Search prospects…" value={search} onChange={(e) => setSearch(e.target.value)} />
             <select className="filter-select" aria-label="Segment" value={segmentFilter} onChange={(e) => setSegmentFilter(e.target.value)}>
@@ -95,7 +85,7 @@ export function OutreachPage() {
                     <td data-label="Name" className="font-semibold">{p.name}</td><td data-label="Company">{p.company || "Not given"}</td>
                     <td data-label="Email" className="[overflow-wrap:anywhere] md:min-w-48">{p.email || "Not given"}</td><td data-label="Phone" className="whitespace-nowrap">{p.phone || "Not given"}</td>
                     <td data-label="Segment">{p.segment}</td>
-                    <td data-label="Consent"><span className={`status-chip ${p.consent === "Opted in" ? "bg-success-soft text-success" : p.consent === "Opted out" ? "bg-danger-soft text-danger" : "bg-secondary"}`}>{p.consent}</span></td>
+                    <td data-label="Consent"><span className="flex flex-wrap gap-1">{(p.emailConsent || p.whatsappConsent ? (["Email", "WhatsApp"] as const).map((c) => [`${c}: `, channelConsent(p, c)] as const) : [["", p.consent] as const]).map(([k, v]) => <span key={k} className={`status-chip ${v === "Opted in" ? "bg-success-soft text-success" : v === "Opted out" ? "bg-danger-soft text-danger" : "bg-secondary"}`}>{k}{v}</span>)}</span></td>
                     <td className="p-2"><Button size="icon" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => setProspects((x) => x.filter((y) => y.id !== p.id))}><Trash2 /></Button></td>
                   </tr>
                 ))}
@@ -224,20 +214,109 @@ function BroadcastDryRun({ r }: { r: BroadcastTestResult }) {
     </section>
   );
 }
-/** Reads rows in the browser with the existing CSV/Excel parsers; the file itself is never stored or uploaded. */
-async function readListRows(f: File): Promise<Record<string, unknown>[]> {
-  if (/\.csv$/i.test(f.name)) {
-    const Papa = (await import("papaparse")).default;
-    const res = Papa.parse<Record<string, unknown>>(await f.text(), { header: true, skipEmptyLines: true });
-    if (res.errors.some((e) => e.type === "Quotes" || e.type === "Delimiter")) throw new Error("format");
-    return res.data;
-  }
-  const XLSX = await import("xlsx");
-  const wb = XLSX.read(await f.arrayBuffer());
-  const sheet = wb.Sheets[wb.SheetNames[0] ?? ""];
-  return sheet ? XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: false }) : [];
+const unreadable = "Could not read this file. Check that it is a valid CSV or Excel (.xlsx) file, then choose it again.";
+/** Reads headers and rows in the browser with the existing CSV/Excel parsers; the file itself is never stored or uploaded. */
+async function readListTable(f: File, allowed: RegExp): Promise<UploadTable> {
+  if (!allowed.test(f.name)) throw new Error("Use a CSV or Excel (.xlsx) file.");
+  if (f.size > UPLOAD_MAX_BYTES) throw new Error("File is larger than 5 MB. Split it and upload in parts.");
+  let grid: unknown[][];
+  try {
+    if (/\.csv$/i.test(f.name)) {
+      const Papa = (await import("papaparse")).default;
+      const res = Papa.parse<unknown[]>((await f.text()).replace(/^\uFEFF/, ""), { header: false, skipEmptyLines: "greedy" });
+      if (res.errors.some((e) => e.type === "Quotes")) throw new Error("quotes");
+      grid = res.data;
+    } else {
+      const XLSX = await import("xlsx");
+      const wb = XLSX.read(await f.arrayBuffer());
+      const sheet = wb.Sheets[wb.SheetNames[0] ?? ""];
+      grid = sheet ? XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: "", raw: false, blankrows: false }) : [];
+    }
+  } catch { throw new Error(unreadable); }
+  const table = toUploadTable(grid);
+  if ("error" in table) throw new Error(table.error);
+  return table;
 }
-type UploadState = { fileName: string; status: "checking" | "done" | "error"; match?: UploadMatch; blank?: number; error?: string };
+/** Map columns, then preview, then confirm. Used by the prospect import and the campaign customer-list upload. */
+function ListImport({ purpose, fileName, table, channel, onChannel, confirmed, onCancel, onConfirm, onEdit }: {
+  purpose: "prospects" | "campaign"; fileName: string; table: UploadTable; channel: UploadChannel; onChannel?: (c: UploadChannel) => void;
+  confirmed: boolean; onCancel: () => void; onConfirm: (mapping: ColumnMapping, preview: UploadPreview) => void; onEdit?: () => void;
+}) {
+  const [mapping, setMapping] = useState<ColumnMapping>(() => suggestMapping(table.headers));
+  const [step, setStep] = useState<"map" | "preview">("map");
+  const problem = mappingProblem(mapping, purpose, channel);
+  const stats = useMemo(() => uploadPreview(table, mapping, channel), [table, mapping, channel]);
+  const required = (k: string) => (purpose === "campaign" ? k === (channel === "Email" ? "email" : "phone") : k === "name");
+  const sample = (i: number | null) => (i === null ? "" : (table.rows.find((r) => r[i])?.[i] ?? ""));
+  const shownFields = mappingFields.filter((f) => mapping[f.key] !== null);
+  if (confirmed) return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <p className="min-w-0 [overflow-wrap:anywhere]">File: {fileName}. {stats.rows} rows, {stats.ready} ready to match, {stats.duplicates} duplicates, {stats.invalid} invalid, {stats.optOuts} opt-outs.</p>
+      <Button size="sm" variant="outline" onClick={() => { setStep("map"); onEdit?.(); }}>Change mapping</Button>
+    </div>
+  );
+  return (
+    <section aria-label="Import list" className="panel min-w-0 space-y-4 p-5 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-display text-lg font-bold">{step === "map" ? "Map columns" : "Preview"}</h3>
+        <p className="text-xs text-muted-foreground">Step {step === "map" ? 1 : 2} of 2</p>
+      </div>
+      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">File: {fileName}, {table.rows.length} rows, {table.headers.length} columns.</p>
+      {onChannel && (
+        <div role="radiogroup" aria-label="Check rows for" className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">Check rows for</span>
+          {(["Email", "WhatsApp"] as const).map((c) => <Button key={c} size="sm" role="radio" aria-checked={channel === c} variant={channel === c ? "default" : "outline"} onClick={() => onChannel(c)}>{c}</Button>)}
+        </div>
+      )}
+      {step === "map" && (
+        <div className="space-y-3">
+          {mappingFields.map((f) => (
+            <div key={f.key} className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
+              <label className="block min-w-0 text-sm font-semibold">{f.label}{required(f.key) ? " (required)" : ""}
+                <select aria-label={`${f.label}${required(f.key) ? " (required)" : ""}`} className={`${input} mt-2`} value={mapping[f.key] ?? ""} onChange={(e) => setMapping((m) => ({ ...m, [f.key]: e.target.value === "" ? null : Number(e.target.value) }))}>
+                  <option value="">{required(f.key) ? "Choose a column" : "Skip this field"}</option>
+                  {table.headers.map((_, i) => <option key={i} value={i}>{columnLabel(table.headers, i)}</option>)}
+                </select>
+              </label>
+              <p data-sample={f.key} className="min-w-0 rounded-md bg-secondary p-3 text-xs [overflow-wrap:anywhere]">{mapping[f.key] === null ? "Not mapped" : sample(mapping[f.key]) ? `Sample: ${sample(mapping[f.key])}` : "No value in this column"}</p>
+            </div>
+          ))}
+          <p className="text-xs text-muted-foreground">{purpose === "campaign" ? "Permission columns can only exclude an opt-out. They never make a contact eligible." : "Permission counts only when it clearly says yes or no. Anything else stays Unknown."}</p>
+        </div>
+      )}
+      {step === "preview" && (
+        <div className="space-y-3">
+          <dl aria-label={`${channel} check`} className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {([["Rows", stats.rows], ["Ready to match", stats.ready], ["Duplicates", stats.duplicates], ["Invalid", stats.invalid], ["Opt-outs", stats.optOuts]] as const).map(([k, v]) => (
+              <div key={k} className="min-w-0 rounded-md bg-secondary p-3"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-lg font-bold">{v}</dd></div>
+            ))}
+          </dl>
+          <p className="text-xs text-muted-foreground">Counts are for {channel}. Ready to match is not the final audience: a row still needs a matching Test customer with saved permission before it is eligible. Missing or unclear permission stays Unknown.</p>
+          <div className="overflow-x-auto rounded-md border">
+            <table className="data-table">
+              <thead><tr className="text-left text-muted-foreground"><th className="p-2">Row</th><th className="p-2">{channel} result</th>{shownFields.map((f) => <th key={f.key} className="p-2">{f.label}</th>)}</tr></thead>
+              <tbody>
+                {table.rows.slice(0, 10).map((_, i) => { const v = mappedRow(table, mapping, i); const o = stats.outcomes[i] ?? "invalid"; return (
+                  <tr key={i} className="border-t"><td data-label="Row">{i + 2}</td><td data-label={`${channel} result`}><span className="status-chip whitespace-nowrap bg-secondary">{rowOutcomeLabel[o]}</span></td>{shownFields.map((f) => <td key={f.key} data-label={f.label} className="md:min-w-32 md:max-w-64">{v[f.key] || "Blank"}</td>)}</tr>
+                ); })}
+              </tbody>
+            </table>
+          </div>
+          {table.rows.length > 10 && <p className="text-xs text-muted-foreground">Showing the first 10 of {table.rows.length} rows. The counts cover every row.</p>}
+        </div>
+      )}
+      {problem && <p role="alert" className="text-sm text-danger">{problem}</p>}
+      <div className="flex flex-wrap gap-2">
+        {step === "map" && <Button disabled={!!problem} onClick={() => setStep("preview")}>Preview</Button>}
+        {step === "preview" && <Button variant="outline" onClick={() => setStep("map")}>Back to mapping</Button>}
+        {step === "preview" && <Button disabled={!!problem} onClick={() => onConfirm(mapping, stats)}>{purpose === "campaign" ? "Confirm and match to Test customers" : "Confirm and add prospects"}</Button>}
+        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+      </div>
+    </section>
+  );
+}
+type UploadState = { status: "checking" | "done" | "error"; match?: UploadMatch; error?: string };
+type UploadFile = { id: number; fileName: string; table: UploadTable };
 type SavedPreview = { busy?: boolean; data?: Preview; error?: string };
 function StaffOutreach({ kind, records }: { kind: OutreachKind; records: CommandRecord[] }) {
   const { refreshRecords } = useWorkspace();
@@ -277,6 +356,8 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
   const ch: StaffOutreachChannel = kind === "Newsletter" ? "Email" : channel;
   const [mode, setMode] = useState<"all" | "selected" | "upload">("all");
   const [upload, setUpload] = useState<UploadState | null>(null);
+  const [listFile, setListFile] = useState<UploadFile | null>(null);
+  const [fileError, setFileError] = useState("");
   const uploadRun = useRef(0);
   const uploadInput = useRef<HTMLInputElement>(null);
   const [waName, setWaName] = useState("");
@@ -299,26 +380,33 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
   const audienceKey = JSON.stringify([ch, mode, audienceIds]);
   const current = result?.key === audienceKey ? result : null;
   useEffect(() => { setResult(null); }, [audienceKey]);
-  // Match results belong to one channel, file and mode: any change discards them and any check still in flight.
-  useEffect(() => { uploadRun.current += 1; setUpload(null); if (uploadInput.current) uploadInput.current.value = ""; }, [ch, mode]);
+  // Match results belong to one channel, file, mapping and mode: any change discards them and any check still in flight. The chosen file stays so its preview recalculates for the new channel.
+  useEffect(() => { uploadRun.current += 1; setUpload(null); if (mode !== "upload" || ch === "SMS") { setListFile(null); setFileError(""); } }, [ch, mode]);
   useEffect(() => { if (!canUpload && mode === "upload") setMode("all"); }, [canUpload, mode]);
 
-  async function checkUpload(f: File | undefined) {
+  async function chooseList(f: File | undefined) {
+    if (!f || ch === "SMS") return;
     const run = (uploadRun.current += 1);
-    if (!f) return setUpload(null);
+    setUpload(null); setListFile(null); setFileError("");
+    try { const table = await readListTable(f, /\.(csv|xlsx)$/i); if (uploadRun.current === run) setListFile({ id: Date.now(), fileName: f.name, table }); }
+    catch (e) { if (uploadRun.current === run) setFileError(e instanceof Error ? e.message : unreadable); }
+  }
+  /** Confirm: match the validated destinations to existing Test customers, then check the matched customers with the server's saved consent rules. */
+  async function confirmList(_mapping: ColumnMapping, checked: UploadPreview) {
     if (ch === "SMS") return;
-    const fail = (error: string) => { if (uploadRun.current === run) setUpload({ fileName: f.name, status: "error", error }); };
-    if (!/\.(csv|xlsx)$/i.test(f.name)) return fail("Use a CSV or Excel (.xlsx) file.");
-    if (f.size > UPLOAD_MAX_BYTES) return fail("File is larger than 5 MB. Split it and upload in parts.");
-    setUpload({ fileName: f.name, status: "checking" });
-    let rows: Record<string, unknown>[];
-    try { rows = await readListRows(f); } catch { return fail("Could not read this file. Use CSV or Excel (.xlsx)."); }
-    const parsed = uploadDestinations(rows, ch);
-    if ("error" in parsed) return fail(parsed.error);
+    const run = (uploadRun.current += 1);
+    const sentChannel = ch;
+    setUpload({ status: "checking" });
     try {
-      const match = readUploadMatch(await matchFn({ data: { channel: ch, destinations: parsed.destinations } }));
-      if (uploadRun.current === run) setUpload({ fileName: f.name, status: "done", match, blank: parsed.blank });
-    } catch (e) { fail(e instanceof Error && !/[@+\d]{6,}/.test(e.message) ? e.message : "Could not check this list against Test customers. Try again."); }
+      const match = checked.destinations.length
+        ? readUploadMatch(await matchFn({ data: { channel: sentChannel, destinations: checked.destinations } }))
+        : { customer_ids: [], reviewed: 0, matched: 0, unmatched: 0, invalid: 0, duplicate_rows: 0, ambiguous: 0 };
+      if (uploadRun.current !== run) return;
+      setUpload({ status: "done", match });
+      const key = JSON.stringify([sentChannel, "upload", match.customer_ids]);
+      try { const d = readPreview(await preview({ data: { channel: sentChannel, customer_ids: match.customer_ids } })); if (uploadRun.current === run) setResult({ key, data: d }); }
+      catch (e) { if (uploadRun.current === run) setResult({ key, error: e instanceof Error ? e.message : "Could not preview this audience." }); }
+    } catch (e) { if (uploadRun.current === run) setUpload({ status: "error", error: e instanceof Error && !/[@+\d]{6,}/.test(e.message) ? e.message : "Could not check this list against Test customers. Try again." }); }
   }
   async function previewSaved(id: string, savedChannel: StaffOutreachChannel, ids: string[] | null) {
     setSavedPreviews((p) => ({ ...p, [id]: { busy: true } }));
@@ -337,7 +425,7 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
   async function save() {
     if (!name.trim() || !message.trim()) return setError("Add a name and a message.");
     if (ch === "Email" && !subject.trim()) return setError("Add an email subject.");
-    if (!audienceReady) return setError("Upload a customer list and wait for the check to finish.");
+    if (!audienceReady) return setError("Upload a customer list, map its columns and confirm it first.");
     const wa = { name: waName.trim(), language: waLanguage.trim() };
     if (ch === "WhatsApp") { const problem = waTemplateError(wa.name, wa.language); if (problem) return setError(problem); }
     const input = { title: name.trim(), channel: ch, subject: ch === "Email" ? subject.trim() : null, message: message.trim(), customer_ids: audienceIds, scheduled_at: scheduled ? new Date(scheduled).toISOString() : null, ...(ch === "WhatsApp" ? { wa_template: wa } : {}) };
@@ -377,20 +465,19 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
         </label>
         {mode === "upload" && canUpload && (
           <div className="min-w-0 space-y-2 rounded-md border p-3 text-sm">
-            <input ref={uploadInput} type="file" className="hidden" aria-label="Upload customer list file" accept=".csv,.xlsx" onChange={(e) => checkUpload(e.target.files?.[0])} />
-            <Button variant="outline" disabled={upload?.status === "checking"} onClick={() => uploadInput.current?.click()}><Upload /> {upload ? "Choose another file" : "Choose CSV or Excel file"}</Button>
-            <p className="text-xs text-muted-foreground">Needs {ch === "Email" ? "an Email column" : "a WhatsApp, Mobile or Phone column"}. Up to 5,000 rows and 5 MB. Rows are matched to existing Test customers only. The file is not stored, and consent columns in it never grant permission.</p>
-            {upload && <p className="text-xs [overflow-wrap:anywhere]">File: {upload.fileName}</p>}
+            <input ref={uploadInput} type="file" className="hidden" aria-label="Upload customer list file" accept=".csv,.xlsx" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void chooseList(f); }} />
+            <Button variant="outline" disabled={upload?.status === "checking"} onClick={() => uploadInput.current?.click()}><Upload /> {listFile ? "Choose another file" : "Choose CSV or Excel file"}</Button>
+            <p className="text-xs text-muted-foreground">Up to 5,000 rows and 5 MB. You choose which column holds the {ch === "Email" ? "email address" : "phone number with its country code"}. Rows are matched to existing Test customers only. The file is not stored, and permission columns in it never grant permission.</p>
+            {fileError && <p role="alert" className="text-danger">{fileError}</p>}
+            {listFile && <ListImport key={listFile.id} purpose="campaign" fileName={listFile.fileName} table={listFile.table} channel={ch === "WhatsApp" ? "WhatsApp" : "Email"} confirmed={upload !== null} onCancel={() => { uploadRun.current += 1; setUpload(null); setListFile(null); }} onConfirm={confirmList} onEdit={() => { uploadRun.current += 1; setUpload(null); }} />}
             {upload?.status === "checking" && <p role="status">Checking the list against Test customers…</p>}
             {upload?.status === "error" && <p role="alert" className="text-danger">{upload.error}</p>}
             {upload?.status === "done" && upload.match && (
               <div role="status" className="rounded-md bg-secondary p-3">
-                <p>{upload.match.reviewed} rows reviewed, {upload.match.matched} matched to {upload.match.customer_ids.length} Test customers.</p>
+                <p>{upload.match.matched} of {upload.match.reviewed} ready rows matched {upload.match.customer_ids.length} Test customers.</p>
                 <p className="text-muted-foreground">Unmatched: {upload.match.unmatched}</p>
-                <p className="text-muted-foreground">Invalid: {upload.match.invalid}</p>
-                <p className="text-muted-foreground">Duplicate rows: {upload.match.duplicate_rows}</p>
                 <p className="text-muted-foreground">Matched more than one customer: {upload.match.ambiguous}</p>
-                {!!upload.blank && <p className="text-muted-foreground">Rows with no address: {upload.blank}</p>}
+                <p className="mt-1 text-muted-foreground">Unmatched rows are not added as customers. The eligible count below uses each matched customer's saved permission.</p>
                 {!upload.match.customer_ids.length && <p className="mt-1 font-semibold">No customers matched, so this audience is empty.</p>}
               </div>
             )}
@@ -426,7 +513,7 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
         )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {notice && <p role="status" className="text-sm">{notice}</p>}
-        {!audienceReady && <p className="text-xs text-muted-foreground">Upload and check a customer list before previewing or saving.</p>}
+        {!audienceReady && <p className="text-xs text-muted-foreground">Upload a customer list, map its columns and confirm it before previewing or saving.</p>}
         <Button disabled={busy === "save" || !audienceReady} onClick={save}><Plus /> {busy === "save" ? "Saving…" : "Save Test draft"}</Button>
       </div>
       <div className="min-w-0 space-y-3">

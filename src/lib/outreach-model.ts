@@ -1,33 +1,13 @@
-export type Prospect = { id: string; name: string; email: string; phone: string; company: string; segment: string; consent: "Opted in" | "Unknown" | "Opted out" };
+export type Prospect = { id: string; name: string; email: string; phone: string; company: string; segment: string; consent: Consent; emailConsent?: Consent; whatsappConsent?: Consent };
+export type Consent = "Opted in" | "Unknown" | "Opted out";
 export type OutreachChannel = "Email" | "WhatsApp";
 export type OutreachKind = "Campaign" | "Newsletter";
 export type OutreachCampaign = { id: string; name: string; kind: OutreachKind; channel: OutreachChannel; segment: string; subject: string; message: string; status: "Draft" | "Scheduled in demo" | "Sent in demo"; audience: number; createdAt: string };
-const pick = (row: Record<string, unknown>, keys: string[]) => {
-  for (const [k, v] of Object.entries(row)) if (keys.includes(k.trim().toLowerCase().replace(/[^a-z]/g, ""))) return String(v ?? "").trim();
-  return "";
-};
-/** Map spreadsheet rows to prospects. Rows need a name and an email or +country phone. */
-export function mapProspects(rows: Record<string, unknown>[], defaultSegment: string, existing: Prospect[]) {
-  const seen = new Set(existing.flatMap((p) => [p.email.toLowerCase(), p.phone].filter(Boolean)));
-  const added: Prospect[] = []; const skipped: { row: number; reason: string }[] = [];
-  rows.forEach((row, i) => {
-    const name = pick(row, ["name", "fullname", "contactname"]);
-    const email = pick(row, ["email", "emailaddress"]).toLowerCase();
-    const phone = pick(row, ["phone", "mobile", "whatsapp", "phonenumber"]).replace(/[\s-]/g, "");
-    const consentRaw = pick(row, ["consent", "optin", "contactpermission"]).toLowerCase();
-    if (!name) return void skipped.push({ row: i + 2, reason: "Missing name" });
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return void skipped.push({ row: i + 2, reason: "Invalid email" });
-    if (phone && !/^\+\d{7,15}$/.test(phone)) return void skipped.push({ row: i + 2, reason: "Phone needs +country code" });
-    if (!email && !phone) return void skipped.push({ row: i + 2, reason: "Needs email or phone" });
-    if ((email && seen.has(email)) || (phone && seen.has(phone))) return void skipped.push({ row: i + 2, reason: "Duplicate contact" });
-    if (email) seen.add(email); if (phone) seen.add(phone);
-    return void added.push({ id: `p-${Date.now()}-${i}`, name, email, phone, company: pick(row, ["company", "organisation", "organization"]), segment: pick(row, ["segment", "group", "list"]) || defaultSegment || "General", consent: /^(yes|true|opted in|optedin|y)$/.test(consentRaw) ? "Opted in" : /^(no|false|opted out|optedout|n)$/.test(consentRaw) ? "Opted out" : "Unknown" });
-  });
-  return { added, skipped };
-}
+/** Permission for one channel; falls back to the single saved value on older prospects. */
+export const channelConsent = (p: Prospect, channel: OutreachChannel): Consent => (channel === "Email" ? p.emailConsent : p.whatsappConsent) ?? p.consent;
 /** Only opted-in contacts with the needed address are reachable. */
 export function reachable(prospects: Prospect[], segment: string, channel: OutreachChannel) {
-  return prospects.filter((p) => (segment === "All prospects" || p.segment === segment) && p.consent === "Opted in" && (channel === "Email" ? !!p.email : !!p.phone));
+  return prospects.filter((p) => (segment === "All prospects" || p.segment === segment) && channelConsent(p, channel) === "Opted in" && (channel === "Email" ? !!p.email : !!p.phone));
 }
 export const sampleProspects: Prospect[] = [
   { id: "sp1", name: "Anita Rao", email: "anita@freshbasket.example", phone: "+919800000001", company: "Fresh Basket", segment: "Retail stores", consent: "Opted in" },
@@ -68,22 +48,120 @@ export function readPreview(v: unknown) {
 export type UploadChannel = "Email" | "WhatsApp";
 export const UPLOAD_MAX_ROWS = 5000;
 export const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
-const uploadColumns: Record<UploadChannel, string[]> = {
-  Email: ["email", "emailaddress", "emailid", "mail"],
-  WhatsApp: ["whatsapp", "whatsappnumber", "whatsappno", "mobile", "mobilenumber", "mobileno", "phone", "phonenumber", "phoneno"],
-};
-/** Reads only the destination column for the channel from an uploaded list. Consent or other columns are ignored and never grant permission. */
-export function uploadDestinations(rows: Record<string, unknown>[], channel: UploadChannel): { destinations: string[]; blank: number } | { error: string } {
-  if (!rows.length) return { error: "The file has no rows." };
+/** A parsed list: one header row and data rows, addressed by column position so duplicate headers stay distinct. */
+export type UploadTable = { headers: string[]; rows: string[][] };
+export const mappingFields = [
+  { key: "name", label: "Name" }, { key: "email", label: "Email" }, { key: "phone", label: "Phone with country code" }, { key: "company", label: "Company" },
+  { key: "segment", label: "Segment" }, { key: "emailConsent", label: "Email permission" }, { key: "whatsappConsent", label: "WhatsApp permission" },
+] as const;
+export type MappingField = (typeof mappingFields)[number]["key"];
+export type ColumnMapping = Record<MappingField, number | null>;
+const cellText = (v: unknown) => String(v ?? "").replace(/^\uFEFF/, "").trim();
+/** Turns parsed rows (first row = headers) into a table, or says why the file cannot be used. */
+export function toUploadTable(grid: unknown[][]): UploadTable | { error: string } {
+  const lines = grid.map((r) => (Array.isArray(r) ? r.map(cellText) : [])).filter((r) => r.some(Boolean));
+  const head = lines[0];
+  if (!head) return { error: "The file is empty. Add a header row and at least one row, then choose it again." };
+  const rows = lines.slice(1);
+  if (!rows.length) return { error: "The file has a header row but no rows under it." };
   if (rows.length > UPLOAD_MAX_ROWS) return { error: `The file has more than ${UPLOAD_MAX_ROWS.toLocaleString("en-IN")} rows. Split it and upload in parts.` };
-  const headers = new Map<string, string>();
-  for (const row of rows.slice(0, 50)) for (const k of Object.keys(row)) { const n = k.trim().toLowerCase().replace(/[^a-z]/g, ""); if (!headers.has(n)) headers.set(n, k); }
-  const column = uploadColumns[channel].map((n) => headers.get(n)).find((k) => k !== undefined);
-  if (column === undefined) return { error: channel === "Email" ? "No email column found. Add a column named Email." : "No WhatsApp, mobile or phone column found. Add a column named WhatsApp, Mobile or Phone." };
-  const destinations: string[] = []; let blank = 0;
-  for (const row of rows) { const v = String(row[column] ?? "").trim().slice(0, 320); if (v) destinations.push(v); else blank += 1; }
-  if (!destinations.length) return { error: "The address column is empty." };
-  return { destinations, blank };
+  const width = rows.reduce((w, r) => Math.max(w, r.length), head.length);
+  return { headers: Array.from({ length: width }, (_, i) => head[i] ?? ""), rows };
+}
+export const columnLabel = (headers: string[], i: number) => `Column ${i + 1}: ${headers[i] || "no header"}`;
+const headerHints: Record<MappingField, string[]> = {
+  name: ["name", "fullname", "contactname", "customername"],
+  email: ["email", "emailaddress", "emailid", "mail"],
+  phone: ["phone", "phonenumber", "phoneno", "mobile", "mobilenumber", "mobileno", "whatsapp", "whatsappnumber", "whatsappno"],
+  company: ["company", "companyname", "organisation", "organization"],
+  segment: ["segment", "group", "list"],
+  emailConsent: ["emailconsent", "emailpermission", "emailoptin"],
+  whatsappConsent: ["whatsappconsent", "whatsapppermission", "whatsappoptin"],
+};
+/** Suggests a column only for a clear header match; the first matching column wins and each column is suggested once. */
+export function suggestMapping(headers: string[]): ColumnMapping {
+  const keys = headers.map((h) => h.toLowerCase().replace(/[^a-z]/g, ""));
+  const used = new Set<number>();
+  const out = {} as ColumnMapping;
+  for (const f of mappingFields) {
+    const i = keys.findIndex((k, n) => !used.has(n) && headerHints[f.key].includes(k));
+    out[f.key] = i >= 0 ? i : null;
+    if (i >= 0) used.add(i);
+  }
+  return out;
+}
+/** Explicit yes or no only; anything else, including blank, stays Unknown. */
+export function consentValue(v: string): Consent {
+  const t = v.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+  if (/^(yes|y|true|1|opted in|opt in|optin|subscribed|permitted|allowed)$/.test(t)) return "Opted in";
+  if (/^(no|n|false|0|opted out|opt out|optout|unsubscribed|do not contact|dnc|stop|rejected)$/.test(t)) return "Opted out";
+  return "Unknown";
+}
+/** Same rules as the server match: lowercase email, or a phone with + and country code after removing spaces, brackets, dots and hyphens. */
+export function normaliseDestination(channel: UploadChannel, raw: string): string | null {
+  if (channel === "Email") { const e = raw.trim().toLowerCase(); return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null; }
+  const p = raw.trim().replace(/[ ().-]/g, "");
+  return /^\+[1-9][0-9]{7,14}$/.test(p) ? p : null;
+}
+const at = (r: string[], i: number | null) => (i === null ? "" : (r[i] ?? ""));
+/** What must be mapped before a preview makes sense. Empty string means the mapping is usable. */
+export function mappingProblem(mapping: ColumnMapping, purpose: "prospects" | "campaign", channel: UploadChannel) {
+  if (purpose === "campaign") {
+    if (channel === "Email" && mapping.email === null) return "Choose the column that holds the email address.";
+    if (channel === "WhatsApp" && mapping.phone === null) return "Choose the column that holds the phone number with its country code.";
+    return "";
+  }
+  if (mapping.name === null) return "Choose the column that holds the name.";
+  if (mapping.email === null && mapping.phone === null) return "Choose a column for Email or Phone.";
+  return "";
+}
+export type RowOutcome = "ready" | "duplicate" | "invalid" | "opted_out";
+export const rowOutcomeLabel: Record<RowOutcome, string> = { ready: "Ready to match", duplicate: "Duplicate", invalid: "Invalid", opted_out: "Opted out" };
+/** Sorts every row into one bucket for the channel. A destination with an explicit opt-out on any of its rows is excluded; permission in the file never makes a row eligible. */
+export function uploadPreview(table: UploadTable, mapping: ColumnMapping, channel: UploadChannel) {
+  const col = channel === "Email" ? mapping.email : mapping.phone;
+  const consentCol = channel === "Email" ? mapping.emailConsent : mapping.whatsappConsent;
+  const dest = table.rows.map((r) => normaliseDestination(channel, at(r, col)));
+  const optedOut = new Set<string>();
+  table.rows.forEach((r, i) => { const d = dest[i]; if (d && consentCol !== null && consentValue(at(r, consentCol)) === "Opted out") optedOut.add(d); });
+  const seen = new Set<string>(); const destinations: string[] = [];
+  const outcomes: RowOutcome[] = dest.map((d) => {
+    if (!d) return "invalid";
+    if (seen.has(d)) return "duplicate";
+    seen.add(d);
+    if (optedOut.has(d)) return "opted_out";
+    destinations.push(d);
+    return "ready";
+  });
+  const count = (o: RowOutcome) => outcomes.filter((x) => x === o).length;
+  return { rows: table.rows.length, ready: count("ready"), duplicates: count("duplicate"), invalid: count("invalid"), optOuts: count("opted_out"), outcomes, destinations };
+}
+export type UploadPreview = ReturnType<typeof uploadPreview>;
+/** The mapped values of one row, for the preview table. */
+export const mappedRow = (table: UploadTable, mapping: ColumnMapping, i: number) => Object.fromEntries(mappingFields.map((f) => [f.key, at(table.rows[i] ?? [], mapping[f.key])])) as Record<MappingField, string>;
+/** Adds mapped rows to the prospect list. An existing prospect (same email or phone) is kept as it is; only an explicit opt-out is applied to it, and an opt-out is never lifted. */
+export function mergeProspects(existing: Prospect[], table: UploadTable, mapping: ColumnMapping, defaultSegment: string, newId: (i: number) => string = (i) => `p-${Date.now()}-${i}`) {
+  const prospects = existing.map((p) => ({ ...p }));
+  let added = 0, updated = 0, unchanged = 0, skipped = 0;
+  table.rows.forEach((r, i) => {
+    const name = at(r, mapping.name);
+    const email = normaliseDestination("Email", at(r, mapping.email)) ?? "";
+    const phone = normaliseDestination("WhatsApp", at(r, mapping.phone)) ?? "";
+    if (!name || (!email && !phone)) { skipped += 1; return; }
+    const emailConsent = mapping.emailConsent === null ? "Unknown" : consentValue(at(r, mapping.emailConsent));
+    const whatsappConsent = mapping.whatsappConsent === null ? "Unknown" : consentValue(at(r, mapping.whatsappConsent));
+    const found = prospects.find((p) => (!!email && p.email.toLowerCase() === email) || (!!phone && p.phone.replace(/[ ().-]/g, "") === phone));
+    if (found) {
+      let changed = false;
+      if (emailConsent === "Opted out" && channelConsent(found, "Email") !== "Opted out") { found.emailConsent = "Opted out"; changed = true; }
+      if (whatsappConsent === "Opted out" && channelConsent(found, "WhatsApp") !== "Opted out") { found.whatsappConsent = "Opted out"; changed = true; }
+      if (changed) updated += 1; else unchanged += 1;
+      return;
+    }
+    prospects.push({ id: newId(i), name, email, phone, company: at(r, mapping.company), segment: at(r, mapping.segment) || defaultSegment || "General", consent: emailConsent === whatsappConsent ? emailConsent : "Unknown", emailConsent, whatsappConsent });
+    added += 1;
+  });
+  return { prospects, added, updated, unchanged, skipped };
 }
 export type UploadMatch = { customer_ids: string[]; reviewed: number; matched: number; unmatched: number; invalid: number; duplicate_rows: number; ambiguous: number };
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

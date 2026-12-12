@@ -1,19 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { mapProspects, reachable, sampleProspects } from "@/lib/outreach-model";
+import { reachable, sampleProspects } from "@/lib/outreach-model";
 describe("outreach import", () => {
-  it("skips invalid and duplicate rows and keeps consent unknown unless yes", () => {
-    const { added, skipped } = mapProspects([
-      { Name: "A", Email: "a@x.com" },
-      { Name: "B", Phone: "98000" },
-      { Name: "", Email: "c@x.com" },
-      { Name: "D", Email: "anita@freshbasket.example" },
-      { Name: "E", Phone: "+91 98000 11111", Consent: "yes" },
-    ], "Fair", sampleProspects);
-    expect(added.map((p) => p.name)).toEqual(["A", "E"]);
-    expect(added[0]?.consent).toBe("Unknown");
-    expect(added[1]?.consent).toBe("Opted in");
-    expect(skipped.map((s) => s.reason)).toEqual(["Phone needs +country code", "Missing name", "Duplicate contact"]);
-  });
   it("only reaches opted-in contacts with the channel address", () => {
     expect(reachable(sampleProspects, "All prospects", "Email").map((p) => p.id)).toEqual(["sp1", "sp2"]);
     expect(reachable(sampleProspects, "All prospects", "WhatsApp").map((p) => p.id)).toEqual(["sp1"]);
@@ -38,19 +25,8 @@ describe("staff Test outreach", () => {
   });
 });
 
-import { readUploadMatch, savedAudienceIds, uploadDestinations, waTemplateError, outcomeLabel } from "@/lib/outreach-model";
+import { readUploadMatch, savedAudienceIds, waTemplateError, outcomeLabel } from "@/lib/outreach-model";
 describe("outreach staff upload and WhatsApp template", () => {
-  it("reads only the channel's address column and ignores consent columns", () => {
-    const rows = [{ "\ufeffEmail Address": " a@x.com ", Mobile: "+919800000001", Consent: "yes" }, { "\ufeffEmail Address": "", Mobile: "98000", Consent: "yes" }];
-    expect(uploadDestinations(rows, "Email")).toEqual({ destinations: ["a@x.com"], blank: 1 });
-    expect(uploadDestinations(rows, "WhatsApp")).toEqual({ destinations: ["+919800000001", "98000"], blank: 0 });
-  });
-  it("rejects a missing column, an empty file and more than 5,000 rows", () => {
-    expect(uploadDestinations([{ Name: "A" }], "Email")).toHaveProperty("error");
-    expect(uploadDestinations([{ Email: "a@x.com" }], "WhatsApp")).toHaveProperty("error");
-    expect(uploadDestinations([], "Email")).toHaveProperty("error");
-    expect(uploadDestinations(Array.from({ length: 5001 }, () => ({ Email: "a@x.com" })), "Email")).toHaveProperty("error");
-  });
   it("keeps a zero match as an empty list and refuses a payload without ids or counts", () => {
     const zero = { customer_ids: [], reviewed: 3, matched: 0, unmatched: 2, invalid: 1, duplicate_rows: 0, ambiguous: 0 };
     expect(readUploadMatch(zero).customer_ids).toEqual([]);
@@ -77,5 +53,63 @@ describe("outreach staff upload and WhatsApp template", () => {
     expect(outcomeLabel("opted_out")).toBe("Opted out");
     expect(outcomeLabel("channel_consent_missing")).toBe("Missing permission for this channel");
     expect(outcomeLabel("contact_not_permitted")).toBe("Missing contact permission");
+  });
+});
+
+import { readFileSync } from "node:fs";
+import Papa from "papaparse";
+import { mappingProblem, mergeProspects, suggestMapping, toUploadTable, uploadPreview, type ColumnMapping, type UploadTable } from "@/lib/outreach-model";
+describe("outreach column mapping import", () => {
+  const grid = Papa.parse<string[]>(readFileSync("test/fixtures/outreach-mapping-demo.csv", "utf8"), { header: false, skipEmptyLines: "greedy" }).data;
+  const table = toUploadTable(grid) as UploadTable;
+  const manual: ColumnMapping = { name: 0, email: 1, phone: 2, company: 3, segment: 4, emailConsent: 5, whatsappConsent: 6 };
+  const counts = (m: ColumnMapping, c: "Email" | "WhatsApp") => { const p = uploadPreview(table, m, c); return [p.rows, p.ready, p.duplicates, p.invalid, p.optOuts]; };
+  it("gives the handoff counts for Email and WhatsApp", () => {
+    expect(counts(manual, "Email")).toEqual([5, 3, 1, 1, 0]);
+    expect(counts(manual, "WhatsApp")).toEqual([5, 2, 1, 1, 1]);
+  });
+  it("sends only validated, unique, not opted-out destinations to the match", () => {
+    expect(uploadPreview(table, manual, "WhatsApp").destinations).toEqual(["+919800001001", "+919800001004"]);
+  });
+  it("recalculates when a mapping changes and ignores permission that says yes", () => {
+    expect(counts({ ...manual, whatsappConsent: null }, "WhatsApp")).toEqual([5, 3, 1, 1, 0]);
+    expect(counts({ ...manual, email: 2 }, "Email")).toEqual([5, 0, 0, 5, 0]);
+  });
+  it("excludes a destination when any duplicate row opts out", () => {
+    const t: UploadTable = { headers: ["Email", "Ok"], rows: [["a@x.com", "yes"], ["A@x.com", "no"], ["b@x.com", ""]] };
+    const p = uploadPreview(t, { ...manual, email: 0, emailConsent: 1 }, "Email");
+    expect(p.destinations).toEqual(["b@x.com"]);
+    expect([p.ready, p.duplicates, p.optOuts]).toEqual([1, 1, 1]);
+  });
+  it("suggests only clear headers and keeps duplicate headers apart by position", () => {
+    const s = suggestMapping(table.headers);
+    expect([s.name, s.email, s.phone, s.segment]).toEqual([null, null, null, null]);
+    expect([s.company, s.emailConsent, s.whatsappConsent]).toEqual([3, 5, 6]);
+    expect(suggestMapping(["Email", "Email", "Name"]).email).toBe(0);
+    const dup: UploadTable = { headers: ["Email", "Email"], rows: [["bad", "a@x.com"]] };
+    expect(uploadPreview(dup, { ...manual, email: 1 }, "Email").ready).toBe(1);
+  });
+  it("requires the channel's field in a campaign and a name plus an address for prospects", () => {
+    expect(mappingProblem({ ...manual, phone: null }, "campaign", "WhatsApp")).not.toBe("");
+    expect(mappingProblem({ ...manual, phone: null }, "campaign", "Email")).toBe("");
+    expect(mappingProblem({ ...manual, name: null }, "prospects", "Email")).not.toBe("");
+  });
+  it("rejects empty, header-only and oversized files", () => {
+    expect(toUploadTable([])).toHaveProperty("error");
+    expect(toUploadTable([["Email"]])).toHaveProperty("error");
+    expect(toUploadTable([["Email"], ...Array.from({ length: 5001 }, () => ["a@x.com"])])).toHaveProperty("error");
+  });
+  it("keeps existing prospects and opt-outs on a repeated import", () => {
+    const first = mergeProspects(sampleProspects, table, manual, "Fair", (i) => `n${i}`);
+    expect([first.added, first.unchanged, first.skipped]).toEqual([3, 2, 0]);
+    const bharat = first.prospects.find((p) => p.name === "Bharat Kulkarni");
+    expect([bharat?.emailConsent, bharat?.whatsappConsent]).toEqual(["Opted in", "Opted out"]);
+    expect(first.prospects.find((p) => p.name === "Chitra Nair")?.emailConsent).toBe("Unknown");
+    const again = mergeProspects(first.prospects, table, { ...manual, whatsappConsent: 5 }, "Fair", (i) => `m${i}`);
+    expect([again.added, again.updated, again.prospects.length]).toEqual([0, 0, first.prospects.length]);
+    expect(again.prospects.find((p) => p.name === "Bharat Kulkarni")?.whatsappConsent).toBe("Opted out");
+    const optOut: UploadTable = { headers: ["n", "e", "p"], rows: [["Anita", "anita@freshbasket.example", "no"]] };
+    const r = mergeProspects(sampleProspects, optOut, { ...manual, name: 0, email: 1, phone: null, emailConsent: 2, whatsappConsent: null }, "", (i) => `x${i}`);
+    expect([r.updated, r.prospects.find((p) => p.id === "sp1")?.emailConsent, r.prospects.find((p) => p.id === "sp1")?.name]).toEqual([1, "Opted out", "Anita Rao"]);
   });
 });

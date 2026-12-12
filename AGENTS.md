@@ -32,3 +32,4 @@
 - Calls tabs are assigned by `callCategory` in src/lib/engagement-model.ts from trusted provider metadata only (one home per call); Brevo staff-test results are read once per batch via the caller-scoped read-only view in outreach.functions.ts, never in demo mode.
 
 - Text-fit and spacing rules are shared in the "Layout and text-fit pass" block of src/styles.css (wrapping, grid min-width, metric/table/label/sidebar/footer rules); fix overflow there first, and give every `.panel` its own padding class, so pages stay consistent.
+- Outreach list imports (Prospects and the campaign customer-list upload) share one ListImport flow in outreach.tsx backed by position-based mapping/preview rules in src/lib/outreach-model.ts, so both entry points validate identically; file permission columns only ever exclude, eligibility comes from the server preview.
