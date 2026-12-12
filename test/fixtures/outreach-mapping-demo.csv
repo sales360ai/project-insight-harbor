@@ -1,6 +1,6 @@
 Contact,Inbox Address,Cell,Organisation,Audience,Email Permission,WhatsApp Permission
-Asha Verma,asha@northwind.example,+919800001001,Northwind Traders,Retail,yes,yes
-Bharat Kulkarni,bharat@lotusmills.example,+919800001002,Lotus Mills,Wholesale,yes,no
-Chitra Nair,chitra@harborfoods.example,98000 01003,Harbor Foods,Retail,,yes
-Asha V.,ASHA@northwind.example,+919800001004,Northwind Traders,Retail,yes,
-Dev Malhotra,dev-at-malhotra.example,+91 98000 01001,"Malhotra, Sons & Co",Wholesale,,
+"Asha, Demo",asha@example.test,+1 (202) 555-0101,Demo Shop,Retail,yes,yes
+Rohan Demo,rohan@example.test,+1 202 555 0102,Demo Trading,Wholesale,yes,no
+Asha Duplicate,ASHA@example.test,+12025550101,Demo Shop,Retail,yes,yes
+Invalid Contact,invalid-address,123,Demo Shop,Retail,yes,yes
+Meera Demo,meera@example.test,+12025550103,Demo Shop,Retail,,

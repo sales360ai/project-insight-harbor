@@ -69,7 +69,7 @@ describe("outreach column mapping import", () => {
     expect(counts(manual, "WhatsApp")).toEqual([5, 2, 1, 1, 1]);
   });
   it("sends only validated, unique, not opted-out destinations to the match", () => {
-    expect(uploadPreview(table, manual, "WhatsApp").destinations).toEqual(["+919800001001", "+919800001004"]);
+    expect(uploadPreview(table, manual, "WhatsApp").destinations).toEqual(["+12025550101", "+12025550103"]);
   });
   it("recalculates when a mapping changes and ignores permission that says yes", () => {
     expect(counts({ ...manual, whatsappConsent: null }, "WhatsApp")).toEqual([5, 3, 1, 1, 0]);
@@ -101,13 +101,13 @@ describe("outreach column mapping import", () => {
   });
   it("keeps existing prospects and opt-outs on a repeated import", () => {
     const first = mergeProspects(sampleProspects, table, manual, "Fair", (i) => `n${i}`);
-    expect([first.added, first.unchanged, first.skipped]).toEqual([3, 2, 0]);
-    const bharat = first.prospects.find((p) => p.name === "Bharat Kulkarni");
+    expect([first.added, first.unchanged, first.skipped]).toEqual([3, 1, 1]);
+    const bharat = first.prospects.find((p) => p.name === "Rohan Demo");
     expect([bharat?.emailConsent, bharat?.whatsappConsent]).toEqual(["Opted in", "Opted out"]);
-    expect(first.prospects.find((p) => p.name === "Chitra Nair")?.emailConsent).toBe("Unknown");
+    expect(first.prospects.find((p) => p.name === "Meera Demo")?.emailConsent).toBe("Unknown");
     const again = mergeProspects(first.prospects, table, { ...manual, whatsappConsent: 5 }, "Fair", (i) => `m${i}`);
     expect([again.added, again.updated, again.prospects.length]).toEqual([0, 0, first.prospects.length]);
-    expect(again.prospects.find((p) => p.name === "Bharat Kulkarni")?.whatsappConsent).toBe("Opted out");
+    expect(again.prospects.find((p) => p.name === "Rohan Demo")?.whatsappConsent).toBe("Opted out");
     const optOut: UploadTable = { headers: ["n", "e", "p"], rows: [["Anita", "anita@freshbasket.example", "no"]] };
     const r = mergeProspects(sampleProspects, optOut, { ...manual, name: 0, email: 1, phone: null, emailConsent: 2, whatsappConsent: null }, "", (i) => `x${i}`);
     expect([r.updated, r.prospects.find((p) => p.id === "sp1")?.emailConsent, r.prospects.find((p) => p.id === "sp1")?.name]).toEqual([1, "Opted out", "Anita Rao"]);
