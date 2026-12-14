@@ -163,6 +163,45 @@ export function mergeProspects(existing: Prospect[], table: UploadTable, mapping
   });
   return { prospects, added, updated, unchanged, skipped };
 }
+export type ImportRow = { name: string; email: string; phone: string; company: string };
+export const IMPORT_SAVE_MAX = 500;
+/**
+ * The rows a confirmed import may save to Test. Only name, email, phone and company are kept: permission columns are
+ * never carried, so a saved contact starts as Unknown. A row with an explicit opt-out, or sharing a destination with one, is held back.
+ */
+export function importRows(table: UploadTable, mapping: ColumnMapping) {
+  const parsed = table.rows.map((r) => ({
+    name: at(r, mapping.name).trim(), company: at(r, mapping.company).trim(),
+    email: normaliseDestination("Email", at(r, mapping.email)) ?? "", phone: normaliseDestination("WhatsApp", at(r, mapping.phone)) ?? "",
+    emailOut: mapping.emailConsent !== null && consentValue(at(r, mapping.emailConsent)) === "Opted out",
+    phoneOut: mapping.whatsappConsent !== null && consentValue(at(r, mapping.whatsappConsent)) === "Opted out",
+  }));
+  const outEmail = new Set(parsed.filter((r) => r.emailOut && r.email).map((r) => r.email));
+  const outPhone = new Set(parsed.filter((r) => r.phoneOut && r.phone).map((r) => r.phone));
+  const seenEmail = new Set<string>(), seenPhone = new Set<string>();
+  const rows: ImportRow[] = []; let skipped = 0, optedOut = 0, duplicates = 0;
+  for (const r of parsed) {
+    if (!r.name || (!r.email && !r.phone)) { skipped += 1; continue; }
+    if (r.emailOut || r.phoneOut || outEmail.has(r.email) || outPhone.has(r.phone)) { optedOut += 1; continue; }
+    if ((r.email && seenEmail.has(r.email)) || (r.phone && seenPhone.has(r.phone))) { duplicates += 1; continue; }
+    if (r.email) seenEmail.add(r.email);
+    if (r.phone) seenPhone.add(r.phone);
+    rows.push({ name: r.name.slice(0, 200), email: r.email, phone: r.phone, company: r.company.slice(0, 200) });
+  }
+  return { rows, skipped, optedOut, duplicates };
+}
+/** Splits rows into new contacts and ones that already exist as customers (same email, or same phone digits), so a repeated import adds nothing. */
+export function splitExisting(rows: ImportRow[], existing: unknown[]) {
+  const digits = (v: string) => v.replace(/\D/g, "");
+  const emails = new Set<string>(), phones = new Set<string>();
+  for (const d of existing) {
+    const o = d && typeof d === "object" ? (d as Record<string, unknown>) : {};
+    if (typeof o["email"] === "string" && o["email"].trim()) emails.add(o["email"].trim().toLowerCase());
+    if (typeof o["phone"] === "string" && digits(o["phone"])) phones.add(digits(o["phone"]));
+  }
+  const fresh = rows.filter((r) => !(r.email && emails.has(r.email)) && !(r.phone && phones.has(digits(r.phone))));
+  return { fresh, already: rows.length - fresh.length };
+}
 export type UploadMatch = { customer_ids: string[]; reviewed: number; matched: number; unmatched: number; invalid: number; duplicate_rows: number; ambiguous: number };
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Normalises the upload-match RPC payload; throws when ids or counts are missing so an unchecked list is never treated as an audience. */

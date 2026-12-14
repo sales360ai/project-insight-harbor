@@ -113,3 +113,23 @@ describe("outreach column mapping import", () => {
     expect([r.updated, r.prospects.find((p) => p.id === "sp1")?.emailConsent, r.prospects.find((p) => p.id === "sp1")?.name]).toEqual([1, "Opted out", "Anita Rao"]);
   });
 });
+
+import { importRows, splitExisting, type ColumnMapping as SaveMapping } from "@/lib/outreach-model";
+describe("outreach import saved to Test", () => {
+  const grid = Papa.parse<string[]>(readFileSync("test/fixtures/outreach-mapping-demo.csv", "utf8").trim(), { skipEmptyLines: true }).data;
+  const table = toUploadTable(grid);
+  if ("error" in table) throw new Error(table.error);
+  const mapping: SaveMapping = { name: 0, email: 1, phone: 2, company: 3, segment: 4, emailConsent: 5, whatsappConsent: 6 };
+  const plan = importRows(table, mapping);
+  it("never carries file permission into a saved row and holds back opt-outs", () => {
+    expect(plan.rows.map((r) => r.email)).toEqual(["asha@example.test", "meera@example.test"]);
+    expect(plan.rows.every((r) => Object.keys(r).sort().join() === "company,email,name,phone")).toBe(true);
+    expect(plan).toMatchObject({ optedOut: 1, duplicates: 1, skipped: 1 });
+  });
+  it("adds nothing on a repeated import and leaves existing customers alone", () => {
+    expect(splitExisting(plan.rows, [])).toMatchObject({ already: 0 });
+    const saved = plan.rows.map((r) => ({ email: r.email.toUpperCase(), phone: r.phone }));
+    expect(splitExisting(plan.rows, saved)).toEqual({ fresh: [], already: 2 });
+    expect(splitExisting(plan.rows, [{ phone: "+1 (202) 555-0101" }, null, { email: 5 }]).fresh.map((r) => r.name)).toEqual(["Meera Demo"]);
+  });
+});

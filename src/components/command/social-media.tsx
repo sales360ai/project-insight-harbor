@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Tabs } from "./admin-common";
 import { CommandShell } from "./shell";
 import { useWorkspace } from "./workspace";
+import { LiveChannelStatus, LiveChannelsSummary, useLiveChannels } from "./social-channels";
 import {
   channels,
   socialTabs,
@@ -98,7 +99,7 @@ function AssetPreview({ asset }: { asset: Media }) {
     />
   );
 }
-export function SocialMediaPage() {
+export function SocialMediaPage({ initialTab }: { initialTab?: string } = {}) {
   const { workspace, user } = useWorkspace();
   const generateFn = useServerFn(generateSocialContent);
   const trendsFn = useServerFn(findSocialTrends);
@@ -126,7 +127,8 @@ export function SocialMediaPage() {
   const requestBusy = useRef(false);
   const trendsBusy = useRef(false);
   const sessionVersion = useRef(0);
-  const [tab, setTab] = useState<SocialTab>("Create Content");
+  const [tab, setTab] = useState<SocialTab>(initialTab === "channels" ? "Channels" : "Create Content");
+  const liveChannels = useLiveChannels(!!workspace && !!user, tab === "Channels");
   const [mode, setMode] = useState<"own" | "ai">("ai");
   const startOwn = () => {
     setMode("own");
@@ -254,7 +256,7 @@ export function SocialMediaPage() {
     }
     const missing = selected.find((c) => !accounts[c]);
     if (missing) {
-      setError(`Connect a ${missing} demo account in Channels. Your draft is preserved.`);
+      setError(`Add a ${missing} reference link in Channels. Your draft is preserved.`);
       setTab("Channels");
       return false;
     }
@@ -833,7 +835,7 @@ export function SocialMediaPage() {
                 <div className="min-w-0 [overflow-wrap:anywhere]">
                   <span className="text-sm font-semibold">{c}</span>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {accounts[c]?.name || "No demo account"}
+                    {accounts[c]?.name || "No reference link"}
                   </p>
                 </div>
               </label>
@@ -1113,6 +1115,7 @@ export function SocialMediaPage() {
           {activity}
         </>
       )}
+      {tab === "Channels" && <div className="mb-6"><LiveChannelsSummary staff={!!workspace && !!user} s={liveChannels} /></div>}
       {tab === "Channels" && (
         <div className="grid gap-6 md:grid-cols-2">
           {channels.map((c) => (
@@ -1121,7 +1124,9 @@ export function SocialMediaPage() {
                 {(() => { const Icon = platformIcons[c]; return <Icon size={28} className="shrink-0 text-primary"/>; })()}
                 <h2 className="font-display text-xl font-bold">{c}</h2>
               </div>
-              <p className="text-sm font-semibold">{accounts[c]?.name || "No account selected"}</p>
+              {workspace && user && <LiveChannelStatus channel={c} s={liveChannels} />}
+              <p className="text-xs font-semibold uppercase text-muted-foreground">Reference profile link (demo)</p>
+              <p className="mt-2 text-sm font-semibold">{accounts[c]?.name || "No reference link saved"}</p>
               {accounts[c] && (
                 <a
                   className="mt-3 block break-all text-sm text-primary"
@@ -1133,10 +1138,10 @@ export function SocialMediaPage() {
                 </a>
               )}
               <p className="mt-4 text-xs text-muted-foreground">
-                {accounts[c] ? "Connected in demo" : "Not connected in demo"}
+                {accounts[c] ? "Reference link saved for demo posts. This is not a live connection." : "No reference link saved for demo posts."}
               </p>
               <p className="mt-3 text-xs text-muted-foreground">
-                Profile links are reference information only. No authorization or live publishing.
+                Reference links are used only by the demo content and scheduling on this page. They never authorize an account or publish.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Button
@@ -1146,13 +1151,13 @@ export function SocialMediaPage() {
                     setAccountUrl(accounts[c]?.url || "");
                   }}
                 >
-                  {accounts[c] ? "Edit demo account" : "Connect demo account"}
+                  {accounts[c] ? "Edit reference link" : "Add reference link"}
                 </Button>
                 <Button
                   variant="outline"
                   onClick={() => setAccounts((a) => ({ ...a, [c]: { ...sampleAccounts[c] } }))}
                 >
-                  Use sample account
+                  Use sample link
                 </Button>
                 {accounts[c] && (
                   <Button
@@ -1165,7 +1170,7 @@ export function SocialMediaPage() {
                       })
                     }
                   >
-                    Disconnect
+                    Remove reference link
                   </Button>
                 )}
               </div>
@@ -1258,7 +1263,7 @@ export function SocialMediaPage() {
         }}
       >
         <DialogContent>
-          <DialogTitle>{accountChannel} demo account</DialogTitle>
+          <DialogTitle>{accountChannel} reference link</DialogTitle>
           <DialogDescription>No social authorization is performed.</DialogDescription>
           <Field label="Display name" value={accountName} onChange={setAccountName} />
           <Field label="Profile URL" type="url" value={accountUrl} onChange={setAccountUrl} />
@@ -1282,7 +1287,7 @@ export function SocialMediaPage() {
               setError("");
             }}
           >
-            Save demo account
+            Save reference link
           </Button>
           <Button
             variant="outline"
@@ -1295,7 +1300,7 @@ export function SocialMediaPage() {
               setAccountChannel(null);
             }}
           >
-            Use sample account
+            Use sample link
           </Button>
         </DialogContent>
       </Dialog>

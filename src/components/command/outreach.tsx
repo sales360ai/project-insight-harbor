@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { matchOutreachUpload, outreachBrevoResults, outreachBroadcastResults, previewOutreachAudience, saveOutreachDraft, type BrevoTestResult, type BroadcastTestResult } from "@/lib/outreach.functions";
+import { saveOutreachImport, matchOutreachUpload, outreachBrevoResults, outreachBroadcastResults, previewOutreachAudience, saveOutreachDraft, type BrevoTestResult, type BroadcastTestResult } from "@/lib/outreach.functions";
 import { requestEngagementApproval } from "@/lib/engagement.functions";
-import { columnLabel, draftIdKeeper, mappedRow, mappingFields, mappingProblem, readPreview, readUploadMatch, rowOutcomeLabel, savedAudienceIds, staffChannels, staffCustomers, staffDrafts, suggestMapping, toUploadTable, uploadPreview, waTemplateError, UPLOAD_MAX_BYTES, type ColumnMapping, type StaffOutreachChannel, type UploadChannel, type UploadMatch, type UploadPreview, type UploadTable } from "@/lib/outreach-model";
+import { importRows, columnLabel, draftIdKeeper, mappedRow, mappingFields, mappingProblem, readPreview, readUploadMatch, rowOutcomeLabel, savedAudienceIds, staffChannels, staffCustomers, staffDrafts, suggestMapping, toUploadTable, uploadPreview, waTemplateError, UPLOAD_MAX_BYTES, type ColumnMapping, type StaffOutreachChannel, type UploadChannel, type UploadMatch, type UploadPreview, type UploadTable } from "@/lib/outreach-model";
 import type { CommandRecord } from "@/lib/command-model";
 import { Upload, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,9 @@ const tabs = ["Prospects", "Segments", "Campaigns", "Newsletters"] as const;
 const input = "h-11 w-full rounded-md border bg-background px-3 text-sm";
 
 export function OutreachPage() {
-  const { workspace } = useWorkspace();
+  const { workspace, refreshRecords } = useWorkspace();
+  const saveImportFn = useServerFn(saveOutreachImport);
+  const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<string>("Prospects");
   const [prospects, setProspects] = useState<Prospect[]>(sampleProspects);
   const [campaigns, setCampaigns] = useState<OutreachCampaign[]>([]);
@@ -36,11 +38,27 @@ export function OutreachPage() {
     try { setPending({ id: Date.now(), fileName: f.name, table: await readListTable(f, /\.(csv|xlsx|xls)$/i) }); }
     catch (e) { setImportError(e instanceof Error ? e.message : unreadable); }
   }
-  function confirmImport(mapping: ColumnMapping) {
-    if (!pending) return;
+  async function confirmImport(mapping: ColumnMapping) {
+    if (!pending || saving) return;
+    if (workspace) {
+      // Signed-in staff: save to Test through the existing contact import. Nothing is kept as a local copy.
+      const plan = importRows(pending.table, mapping);
+      const summary = (created: number, already: number) => `${pending.table.rows.length} rows read: ${created} saved to Test as customers with permission Unknown, ${already} already in Test and left unchanged, ${plan.duplicates} duplicate rows, ${plan.skipped} skipped for a missing name or no valid email or phone, ${plan.optedOut} opted-out rows not saved because this import cannot record an opt-out yet. Permission in the file was not applied: nobody is eligible until permission is recorded on the customer. No campaign was created and nothing was sent.`;
+      setImportError("");
+      if (!plan.rows.length) { setNotice(summary(0, 0)); setPending(null); return; }
+      setSaving(true);
+      try {
+        const r = await saveImportFn({ data: { file: pending.fileName.slice(0, 200), rows: plan.rows } });
+        if (!r.ok) { setImportError(r.error); return; }
+        setNotice(summary(r.created, r.already)); setPending(null);
+        await refreshRecords();
+      } catch { setImportError("Could not save this import to Test. Nothing was confirmed as saved; confirm again to retry, existing customers are not duplicated."); }
+      finally { setSaving(false); }
+      return;
+    }
     const r = mergeProspects(prospects, pending.table, mapping, importSegment.trim());
     setProspects(r.prospects);
-    setNotice(`${pending.table.rows.length} rows read: ${r.added} prospects added, ${r.updated} existing prospects marked opted out, ${r.unchanged} already on the list and left as they were, ${r.skipped} skipped for a missing name or no valid email or phone.${workspace ? " This list is kept on this page only and is not saved to Test yet." : ""}`);
+    setNotice(`${pending.table.rows.length} rows read: ${r.added} prospects added, ${r.updated} existing prospects marked opted out, ${r.unchanged} already on the list and left as they were, ${r.skipped} skipped for a missing name or no valid email or phone.`);
     setPending(null);
   }
 
@@ -67,9 +85,9 @@ export function OutreachPage() {
             </label>
             <Button onClick={() => file.current?.click()}><Upload /> Import CSV or Excel</Button>
           </div>
-          <p className="text-xs text-muted-foreground">After you choose a file you pick which column holds the name, email, phone (with +country code), company, segment and permission. Permission must say yes to be contacted; blank or unclear stays Unknown. Importing again keeps existing prospects and their opt-outs.</p>
+          <p className="text-xs text-muted-foreground">After you choose a file you pick which column holds the name, email, phone (with +country code), company, segment and permission. Permission must say yes to be contacted; blank or unclear stays Unknown. Importing again keeps existing prospects and their opt-outs.{workspace ? " Signed in, confirming saves new contacts to Test as customers with permission Unknown (Super Admin only); the list below is sample data." : ""}</p>
           {importError && <p role="alert" className="rounded-md border bg-danger-soft p-4 text-sm text-danger">{importError}</p>}
-          {pending && <ListImport key={pending.id} purpose="prospects" fileName={pending.fileName} table={pending.table} channel={importChannel} onChannel={setImportChannel} confirmed={false} onCancel={() => setPending(null)} onConfirm={confirmImport} />}
+          {pending && <ListImport key={pending.id} purpose="prospects" fileName={pending.fileName} table={pending.table} channel={importChannel} onChannel={setImportChannel} confirmed={false} onCancel={() => { if (!saving) setPending(null); }} onConfirm={(m) => void confirmImport(m)} {...(workspace ? { confirmLabel: saving ? "Saving to Test…" : "Confirm and save to Test", busy: saving } : {})} />}
           <div className="flex flex-wrap gap-3">
             <input className={`${input} max-w-xs`} aria-label="Search prospects" placeholder="Search prospects…" value={search} onChange={(e) => setSearch(e.target.value)} />
             <select className="filter-select" aria-label="Segment" value={segmentFilter} onChange={(e) => setSegmentFilter(e.target.value)}>
@@ -238,9 +256,9 @@ async function readListTable(f: File, allowed: RegExp): Promise<UploadTable> {
   return table;
 }
 /** Map columns, then preview, then confirm. Used by the prospect import and the campaign customer-list upload. */
-function ListImport({ purpose, fileName, table, channel, onChannel, confirmed, onCancel, onConfirm, onEdit }: {
+function ListImport({ purpose, fileName, table, channel, onChannel, confirmed, onCancel, onConfirm, onEdit, confirmLabel, busy }: {
   purpose: "prospects" | "campaign"; fileName: string; table: UploadTable; channel: UploadChannel; onChannel?: (c: UploadChannel) => void;
-  confirmed: boolean; onCancel: () => void; onConfirm: (mapping: ColumnMapping, preview: UploadPreview) => void; onEdit?: () => void;
+  confirmed: boolean; onCancel: () => void; onConfirm: (mapping: ColumnMapping, preview: UploadPreview) => void; onEdit?: () => void; confirmLabel?: string; busy?: boolean;
 }) {
   const [mapping, setMapping] = useState<ColumnMapping>(() => suggestMapping(table.headers));
   const [step, setStep] = useState<"map" | "preview">("map");
@@ -309,7 +327,7 @@ function ListImport({ purpose, fileName, table, channel, onChannel, confirmed, o
       <div className="flex flex-wrap gap-2">
         {step === "map" && <Button disabled={!!problem} onClick={() => setStep("preview")}>Preview</Button>}
         {step === "preview" && <Button variant="outline" onClick={() => setStep("map")}>Back to mapping</Button>}
-        {step === "preview" && <Button disabled={!!problem} onClick={() => onConfirm(mapping, stats)}>{purpose === "campaign" ? "Confirm and match to Test customers" : "Confirm and add prospects"}</Button>}
+        {step === "preview" && <Button disabled={!!problem || !!busy} onClick={() => onConfirm(mapping, stats)}>{confirmLabel ?? (purpose === "campaign" ? "Confirm and match to Test customers" : "Confirm and add prospects")}</Button>}
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>
     </section>

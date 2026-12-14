@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { IMPORT_SAVE_MAX, normaliseDestination, splitExisting } from "./outreach-model";
 
 const channel = z.enum(["Email", "WhatsApp", "SMS"]);
 const ids = z.array(z.string().uuid()).max(5000).nullable();
@@ -109,4 +110,39 @@ export const outreachBroadcastResults = createServerFn({ method: "POST" })
       latest.set(id, { campaign_id: id, batch_id: str(x["batch_id"]), channel: str(x["channel"]), state: str(x["state"]), eligible: num(x["eligible"]), simulated: num(x["simulated"]), completed_at: str(x["completed_at"]), template_verified: typeof x["template_verified"] === "boolean" ? x["template_verified"] : null });
     }
     return { results: [...latest.values()], error: null };
+  });
+
+export type ImportSaveResult = { ok: true; created: number; already: number } | { ok: false; error: string };
+const importRow = z.object({ name: z.string().trim().min(1).max(200), email: z.string().max(254), phone: z.string().max(20), company: z.string().max(200) })
+  .refine((r) => (!!r.email || !!r.phone) && (!r.email || normaliseDestination("Email", r.email) === r.email) && (!r.phone || normaliseDestination("WhatsApp", r.phone) === r.phone), { message: "Each row needs a valid email or phone." });
+
+/**
+ * Saves confirmed import rows as Test customers through the existing contact import (caller's client, its permissions and audit).
+ * Rows carry no permission: saved contacts start as Unknown and stay ineligible. Contacts that already exist are left untouched, so a retry adds nothing.
+ */
+export const saveOutreachImport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v) => z.object({ file: z.string().trim().min(1).max(200), rows: z.array(importRow).min(1).max(5000) }).parse(v))
+  .handler(async ({ context, data }): Promise<ImportSaveResult> => {
+    const [canImport, canCreate] = await Promise.all([
+      context.supabase.rpc("command_can", { _module: "import", _action: "configure" }),
+      context.supabase.rpc("command_can", { _module: "customers", _action: "create" }),
+    ]);
+    if (canImport.data !== true || canCreate.data !== true) return { ok: false, error: "Saving an import to Test needs the import permission, which only a Super Admin has. Nothing was saved." };
+    const existing: unknown[] = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const page = await context.supabase.from("command_records").select("details").eq("module", "customers").eq("is_demo", false).order("id").range(from, from + 999);
+      if (page.error) { console.error("outreach import read", page.error.code); return { ok: false, error: "Could not check this file against existing Test customers. Nothing was saved." }; }
+      existing.push(...(page.data ?? []).map((r) => r.details));
+      if ((page.data ?? []).length < 1000) break;
+    }
+    const { fresh, already } = splitExisting(data.rows, existing);
+    if (!fresh.length) return { ok: true, created: 0, already };
+    if (fresh.length > IMPORT_SAVE_MAX) return { ok: false, error: `This file has ${fresh.length} new contacts. Test saves at most ${IMPORT_SAVE_MAX} per import; split the file. Nothing was saved.` };
+    const r = await context.supabase.rpc("command_import_contacts", { _file: data.file, _source: "Outreach import", _rows: fresh });
+    if (r.error) {
+      console.error("outreach import save", r.error.code);
+      return { ok: false, error: /duplicate/i.test(r.error.message ?? "") ? "A matching customer was added while this import ran. Nothing was saved; confirm again." : friendly(r.error.message, "Could not save this import to Test. Nothing was saved.") };
+    }
+    return { ok: true, created: fresh.length, already };
   });
