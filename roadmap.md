@@ -69,3 +69,8 @@
 - [ ] Authenticated browser generation/research walkthrough (external Supabase staff session unavailable; server-side live generation verified)
 
 - [x] Inbox channel tabs, Google Business channel, Networking placeholder, Outreach module (demo)
+
+# Outreach prospects store (Test)
+- [ ] Dedicated scoped Test prospects table + import RPC (scope, ownership guard, per-channel opt-out, idempotent conflicts)
+- [ ] Wire Prospects list/import to it; remove customer-import path; storage-unavailable error
+- [x] Preview origin in Social OAuth return allowlist (already present)
