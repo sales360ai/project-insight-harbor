@@ -344,6 +344,55 @@ export type Database = {
           },
         ]
       }
+      command_outreach_prospects: {
+        Row: {
+          company: string
+          created_at: string
+          email: string
+          email_permission: string
+          environment: string
+          id: string
+          name: string
+          owner_id: string
+          phone: string
+          segment: string
+          team: string | null
+          updated_at: string
+          whatsapp_permission: string
+        }
+        ComputedFields: never
+        Insert: {
+          company?: string
+          created_at?: string
+          email?: string
+          email_permission?: string
+          environment?: string
+          id?: string
+          name: string
+          owner_id: string
+          phone?: string
+          segment?: string
+          team?: string | null
+          updated_at?: string
+          whatsapp_permission?: string
+        }
+        Update: {
+          company?: string
+          created_at?: string
+          email?: string
+          email_permission?: string
+          environment?: string
+          id?: string
+          name?: string
+          owner_id?: string
+          phone?: string
+          segment?: string
+          team?: string | null
+          updated_at?: string
+          whatsapp_permission?: string
+        }
+        Relationships: []
+      }
       command_permissions: {
         Row: {
           actions: string[]
@@ -801,6 +850,10 @@ export type Database = {
       command_import_contacts: {
         Args: { _file: string; _rows: Json; _source: string }
         Returns: string
+      }
+      command_import_outreach_prospects_test: {
+        Args: { _default_segment?: string; _rows: Json }
+        Returns: Json
       }
       command_ingest_enquiry: {
         Args: { _event_id: string; _input: Json; _source: string }

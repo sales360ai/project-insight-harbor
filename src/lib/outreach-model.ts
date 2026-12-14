@@ -163,44 +163,38 @@ export function mergeProspects(existing: Prospect[], table: UploadTable, mapping
   });
   return { prospects, added, updated, unchanged, skipped };
 }
-export type ImportRow = { name: string; email: string; phone: string; company: string };
-export const IMPORT_SAVE_MAX = 500;
+export type ProspectImportRow = { name: string; email: string; phone: string; company: string; segment: string; email_opt_out: boolean; whatsapp_opt_out: boolean };
 /**
- * The rows a confirmed import may save to Test. Only name, email, phone and company are kept: permission columns are
- * never carried, so a saved contact starts as Unknown. A row with an explicit opt-out, or sharing a destination with one, is held back.
+ * The rows a confirmed import sends to the Test prospect store. File permission only ever records an opt-out:
+ * a positive, blank or unclear value is not carried, so the saved prospect stays Unknown.
  */
-export function importRows(table: UploadTable, mapping: ColumnMapping) {
-  const parsed = table.rows.map((r) => ({
-    name: at(r, mapping.name).trim(), company: at(r, mapping.company).trim(),
-    email: normaliseDestination("Email", at(r, mapping.email)) ?? "", phone: normaliseDestination("WhatsApp", at(r, mapping.phone)) ?? "",
-    emailOut: mapping.emailConsent !== null && consentValue(at(r, mapping.emailConsent)) === "Opted out",
-    phoneOut: mapping.whatsappConsent !== null && consentValue(at(r, mapping.whatsappConsent)) === "Opted out",
-  }));
-  const outEmail = new Set(parsed.filter((r) => r.emailOut && r.email).map((r) => r.email));
-  const outPhone = new Set(parsed.filter((r) => r.phoneOut && r.phone).map((r) => r.phone));
-  const seenEmail = new Set<string>(), seenPhone = new Set<string>();
-  const rows: ImportRow[] = []; let skipped = 0, optedOut = 0, duplicates = 0;
-  for (const r of parsed) {
-    if (!r.name || (!r.email && !r.phone)) { skipped += 1; continue; }
-    if (r.emailOut || r.phoneOut || outEmail.has(r.email) || outPhone.has(r.phone)) { optedOut += 1; continue; }
-    if ((r.email && seenEmail.has(r.email)) || (r.phone && seenPhone.has(r.phone))) { duplicates += 1; continue; }
-    if (r.email) seenEmail.add(r.email);
-    if (r.phone) seenPhone.add(r.phone);
-    rows.push({ name: r.name.slice(0, 200), email: r.email, phone: r.phone, company: r.company.slice(0, 200) });
+export function prospectImportRows(table: UploadTable, mapping: ColumnMapping): { rows: ProspectImportRow[]; skipped: number } {
+  const rows: ProspectImportRow[] = []; let skipped = 0;
+  for (const r of table.rows) {
+    const name = at(r, mapping.name).trim().slice(0, 200);
+    const email = normaliseDestination("Email", at(r, mapping.email)) ?? "";
+    const phone = normaliseDestination("WhatsApp", at(r, mapping.phone)) ?? "";
+    if (!name || (!email && !phone)) { skipped += 1; continue; }
+    rows.push({ name, email, phone, company: at(r, mapping.company).trim().slice(0, 200), segment: at(r, mapping.segment).trim().slice(0, 120),
+      email_opt_out: mapping.emailConsent !== null && consentValue(at(r, mapping.emailConsent)) === "Opted out",
+      whatsapp_opt_out: mapping.whatsappConsent !== null && consentValue(at(r, mapping.whatsappConsent)) === "Opted out" });
   }
-  return { rows, skipped, optedOut, duplicates };
+  return { rows, skipped };
 }
-/** Splits rows into new contacts and ones that already exist as customers (same email, or same phone digits), so a repeated import adds nothing. */
-export function splitExisting(rows: ImportRow[], existing: unknown[]) {
-  const digits = (v: string) => v.replace(/\D/g, "");
-  const emails = new Set<string>(), phones = new Set<string>();
-  for (const d of existing) {
-    const o = d && typeof d === "object" ? (d as Record<string, unknown>) : {};
-    if (typeof o["email"] === "string" && o["email"].trim()) emails.add(o["email"].trim().toLowerCase());
-    if (typeof o["phone"] === "string" && digits(o["phone"])) phones.add(digits(o["phone"]));
-  }
-  const fresh = rows.filter((r) => !(r.email && emails.has(r.email)) && !(r.phone && phones.has(digits(r.phone))));
-  return { fresh, already: rows.length - fresh.length };
+/** A saved Test prospect as the page shows it. Saved permission is only ever Unknown or Opted out. */
+export function savedProspect(v: unknown): Prospect | null {
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  const text = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : "");
+  if (!text("id") || !text("name")) return null;
+  const c = (k: string): Consent => (text(k) === "Opted out" ? "Opted out" : "Unknown");
+  const emailConsent = c("email_permission"), whatsappConsent = c("whatsapp_permission");
+  return { id: text("id"), name: text("name"), email: text("email"), phone: text("phone"), company: text("company"), segment: text("segment") || "General", consent: emailConsent === whatsappConsent ? emailConsent : "Unknown", emailConsent, whatsappConsent };
+}
+/** Counts returned by the prospect import; anything else is treated as a failed save. */
+export function readProspectImport(v: unknown) {
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  const n = (k: string) => { const x = o[k]; if (typeof x !== "number" || !Number.isInteger(x) || x < 0) throw new Error("bad import result"); return x; };
+  return { added: n("added"), optedOut: n("opted_out_updated"), unchanged: n("unchanged"), skipped: n("skipped") };
 }
 export type UploadMatch = { customer_ids: string[]; reviewed: number; matched: number; unmatched: number; invalid: number; duplicate_rows: number; ambiguous: number };
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
