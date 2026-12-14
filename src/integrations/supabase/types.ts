@@ -765,6 +765,10 @@ export type Database = {
         Args: { _action: string; _module: string }
         Returns: boolean
       }
+      command_can_read_role_permissions: {
+        Args: { _role: Database["public"]["Enums"]["command_role"] }
+        Returns: boolean
+      }
       command_claim_brevo_internal:
         | { Args: Record<PropertyKey, never>; Returns: Json }
         | { Args: { _tracked: boolean }; Returns: Json }
