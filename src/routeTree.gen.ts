@@ -19,6 +19,7 @@ import { Route as SocialMediaRouteImport } from './routes/social-media'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as ModulesModuleRouteImport } from './routes/modules/$module'
+import { Route as ApiPublicStaffVoiceRouteImport } from './routes/api/public/staff-voice'
 import { Route as ModulesReportsDictionaryRouteImport } from './routes/modules/reports_.dictionary'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 
@@ -71,6 +72,11 @@ const ModulesModuleRoute = ModulesModuleRouteImport.update({
   path: '/modules/$module',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStaffVoiceRoute = ApiPublicStaffVoiceRouteImport.update({
+  id: '/api/public/staff-voice',
+  path: '/api/public/staff-voice',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ModulesReportsDictionaryRoute =
   ModulesReportsDictionaryRouteImport.update({
     id: '/modules/reports_/dictionary',
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
+  '/api/public/staff-voice': typeof ApiPublicStaffVoiceRoute
   '/modules/reports/dictionary': typeof ModulesReportsDictionaryRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
+  '/api/public/staff-voice': typeof ApiPublicStaffVoiceRoute
   '/modules/reports/dictionary': typeof ModulesReportsDictionaryRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
+  '/api/public/staff-voice': typeof ApiPublicStaffVoiceRoute
   '/modules/reports_/dictionary': typeof ModulesReportsDictionaryRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/profile'
     | '/modules/$module'
+    | '/api/public/staff-voice'
     | '/modules/reports/dictionary'
     | '/api/public/whatsapp/webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/profile'
     | '/modules/$module'
+    | '/api/public/staff-voice'
     | '/modules/reports/dictionary'
     | '/api/public/whatsapp/webhook'
   id:
@@ -164,6 +175,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/profile'
     | '/modules/$module'
+    | '/api/public/staff-voice'
     | '/modules/reports_/dictionary'
     | '/api/public/whatsapp/webhook'
   fileRoutesById: FileRoutesById
@@ -177,6 +189,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SocialMediaRoute: typeof SocialMediaRoute
   ModulesModuleRoute: typeof ModulesModuleRoute
+  ApiPublicStaffVoiceRoute: typeof ApiPublicStaffVoiceRoute
   ModulesReportsDictionaryRoute: typeof ModulesReportsDictionaryRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
 }
@@ -253,6 +266,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ModulesModuleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/staff-voice': {
+      id: '/api/public/staff-voice'
+      path: '/api/public/staff-voice'
+      fullPath: '/api/public/staff-voice'
+      preLoaderRoute: typeof ApiPublicStaffVoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/modules/reports_/dictionary': {
       id: '/modules/reports_/dictionary'
       path: '/modules/reports/dictionary'
@@ -292,6 +312,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SocialMediaRoute: SocialMediaRoute,
   ModulesModuleRoute: ModulesModuleRoute,
+  ApiPublicStaffVoiceRoute: ApiPublicStaffVoiceRoute,
   ModulesReportsDictionaryRoute: ModulesReportsDictionaryRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
 }
