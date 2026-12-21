@@ -1,3 +1,4 @@
+import { StaffBrief } from "./staff-brief";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -294,7 +295,7 @@ export function EngagementPage({
                 </div>
               )}
               {module === "calls" && tab === "Sales Mentor" ? (
-                <section className="max-w-4xl">
+                <section className="max-w-4xl">{!test && <StaffBrief />}
                   <h2 className="mb-4 text-lg font-semibold">
                     Internal Sales Mentor <span className="status-badge ai ml-2">Read-only</span>
                   </h2>
@@ -708,3 +709,4 @@ export function EngagementPage({
     </CommandShell>
   );
 }
+
