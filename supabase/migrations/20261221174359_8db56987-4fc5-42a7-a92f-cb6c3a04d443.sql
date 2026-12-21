@@ -1,0 +1,1 @@
+CREATE POLICY whatsapp_webhook_events_no_client_access ON public.whatsapp_webhook_events AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);

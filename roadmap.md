@@ -74,3 +74,6 @@
 - [x] Dedicated scoped Test prospects table + import RPC (scope, ownership guard, per-channel opt-out, idempotent conflicts)
 - [x] Wire Prospects list/import to it; remove customer-import path; storage-unavailable error
 - [x] Preview origin in Social OAuth return allowlist (already present)
+
+# Inbound WhatsApp (Test)
+- [x] Verified receiver at /api/public/whatsapp/webhook, private delivery log, Test intake, statuses recorded separately

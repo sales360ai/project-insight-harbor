@@ -1,0 +1,122 @@
+import { verifyWebhookRequest, WebhookError } from "@lovable.dev/webhooks-js";
+import type { Json } from "@/integrations/supabase/types";
+import { classifyIngest, INGEST_BATCH, MAX_ATTEMPTS, planDelivery, retryDelayMinutes, type InboundEvent, type IngestFailure } from "./whatsapp-inbound";
+
+export type EventRow = { id: string; event: string; payload: unknown; processed_at: string | null; attempts: number };
+type RowPatch = { processed_at?: string; outcome: string; processing_error: string | null; attempts: number; next_attempt_at?: string };
+export interface InboundStore {
+  /** Stores the delivery, or returns the row already stored for that delivery ID. Throws when it cannot be stored. */
+  save(deliveryId: string, event: string, payload: unknown): Promise<{ row: EventRow; duplicate: boolean }>;
+  update(id: string, patch: RowPatch): Promise<void>;
+  pending(excludeId: string, limit: number): Promise<EventRow[]>;
+  ingest(events: InboundEvent[]): Promise<IngestFailure | null>;
+}
+type Deps = { secret: string | undefined; store: InboundStore; sleep?: (ms: number) => Promise<void> };
+
+const COLUMNS = "id,event,payload,processed_at,attempts";
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Counts and categories only: never message text, names, numbers or IDs. */
+const log = (info: Record<string, string | number | boolean>) => console.info(`[whatsapp-webhook] ${JSON.stringify(info)}`);
+
+async function ingestWithRetry(store: InboundStore, events: InboundEvent[], sleep: (ms: number) => Promise<void>) {
+  let failure = await store.ingest(events);
+  if (failure?.transient) { await sleep(250); failure = await store.ingest(events); }
+  return failure;
+}
+
+/** Processes one stored delivery. Safe to repeat: the intake function deduplicates by original message ID. */
+export async function processRow(store: InboundStore, row: EventRow, sleep: (ms: number) => Promise<void> = pause) {
+  const plan = planDelivery(row.event, row.payload);
+  const attempts = row.attempts + 1;
+  const done = (outcome: string, error: string | null = null) => store.update(row.id, { processed_at: new Date().toISOString(), outcome, processing_error: error, attempts });
+  if (plan.kind !== "messages") {
+    await done(plan.kind === "status" ? "status_recorded" : plan.kind);
+    log(plan.kind === "status" ? { kind: "status", statuses: plan.statuses, failed: plan.failed } : { kind: plan.kind });
+    return;
+  }
+  let accepted = 0;
+  let rejected = 0;
+  let category: string | null = null;
+  const defer = async (failure: IngestFailure) => {
+    const exhausted = attempts >= MAX_ATTEMPTS;
+    await store.update(row.id, { outcome: exhausted ? "needs_review" : "pending", processing_error: failure.category, attempts, next_attempt_at: new Date(Date.now() + retryDelayMinutes(attempts) * 60_000).toISOString() });
+    log({ kind: "messages", deferred: true, exhausted, category: failure.category, attempts });
+  };
+  for (let i = 0; i < plan.events.length; i += INGEST_BATCH) {
+    const chunk = plan.events.slice(i, i + INGEST_BATCH);
+    const failure = await ingestWithRetry(store, chunk, sleep);
+    if (!failure) { accepted += chunk.length; continue; }
+    if (failure.transient) return defer(failure);
+    category = failure.category;
+    if (chunk.length === 1) { rejected += 1; continue; }
+    // One rejected event must not hold back the rest of its batch.
+    for (const single of chunk) {
+      const one = await ingestWithRetry(store, [single], sleep);
+      if (!one) accepted += 1;
+      else if (one.transient) return defer(one);
+      else { rejected += 1; category = one.category; }
+    }
+  }
+  const outcome = plan.events.length === 0 ? "no_text_messages" : rejected === 0 ? "ingested" : accepted === 0 ? "rejected" : "partly_rejected";
+  await done(outcome, category);
+  log({ kind: "messages", accepted, rejected, unsupported: plan.unsupported, invalid: plan.invalid, ...(category ? { category } : {}) });
+}
+
+/** Verified receiver for the WhatsApp connector. Answers 200 once the delivery is stored; 5xx only when it could not be stored. */
+export async function handleWhatsAppWebhook(request: Request, { secret, store, sleep = pause }: Deps): Promise<Response> {
+  const started = Date.now();
+  if (!secret) { log({ rejected: "not_configured" }); return new Response("Receiver not configured", { status: 500 }); }
+  let payload: unknown;
+  try {
+    payload = (await verifyWebhookRequest({ req: request, secret, maxBodyBytes: 4 * 1024 * 1024 })).payload;
+  } catch (e) {
+    log({ rejected: e instanceof WebhookError ? e.code : "verification_error" });
+    return new Response("Unauthorized", { status: 401 });
+  }
+  const deliveryId = (request.headers.get("x-lovable-delivery") ?? "").trim();
+  const event = (request.headers.get("x-lovable-event") ?? "").trim();
+  if (!deliveryId || !event || deliveryId.length > 200 || event.length > 120) { log({ rejected: "missing_headers" }); return new Response("Bad request", { status: 400 }); }
+  let saved: { row: EventRow; duplicate: boolean };
+  try { saved = await store.save(deliveryId, event, payload); } catch { log({ rejected: "storage_error" }); return new Response("Storage unavailable", { status: 503 }); }
+  if (saved.duplicate && (saved.row.processed_at || saved.row.attempts >= MAX_ATTEMPTS)) { log({ duplicate: true }); return Response.json({ ok: true }); }
+  try { await processRow(store, saved.row, sleep); } catch { log({ kind: "processing_error" }); }
+  // Recovery: earlier deliveries that are due for another attempt, oldest due first, within a short time budget.
+  try {
+    for (const row of await store.pending(saved.row.id, 3)) {
+      if (Date.now() - started > 3000) break;
+      await processRow(store, row, sleep);
+    }
+  } catch { log({ kind: "recovery_error" }); }
+  return Response.json({ ok: true });
+}
+
+/** Store backed by the private delivery log and the server-only Test intake function. */
+export async function databaseStore(): Promise<InboundStore> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const table = () => supabaseAdmin.from("whatsapp_webhook_events");
+  return {
+    async save(deliveryId, event, payload) {
+      const inserted = await table().insert({ delivery_id: deliveryId, event, payload: payload as Exclude<Json, null> }).select(COLUMNS).single();
+      if (inserted.data) return { row: inserted.data, duplicate: false };
+      if (inserted.error?.code !== "23505") throw new Error("insert failed");
+      const existing = await table().select(COLUMNS).eq("delivery_id", deliveryId).single();
+      if (!existing.data) throw new Error("read failed");
+      return { row: existing.data, duplicate: true };
+    },
+    async update(id, patch) {
+      const { error } = await table().update(patch).eq("id", id);
+      if (error) throw new Error("update failed");
+    },
+    async pending(excludeId, limit) {
+      const { data, error } = await table().select(COLUMNS).is("processed_at", null).lt("attempts", MAX_ATTEMPTS).lte("next_attempt_at", new Date().toISOString()).neq("id", excludeId).order("next_attempt_at").limit(limit);
+      if (error) throw new Error("pending read failed");
+      return data;
+    },
+    async ingest(events) {
+      try {
+        const { data, error } = await supabaseAdmin.rpc("command_ingest_whatsapp_test_batch", { _events: events }).abortSignal(AbortSignal.timeout(2500));
+        return classifyIngest({ data, error }, events.length);
+      } catch { return { transient: true, category: "network" }; }
+    },
+  };
+}
