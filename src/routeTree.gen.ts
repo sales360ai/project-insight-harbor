@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as OutreachRouteImport } from './routes/outreach'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SocialMediaRouteImport } from './routes/social-media'
+import { Route as StaffVoicePilotRouteImport } from './routes/staff-voice-pilot'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as ModulesModuleRouteImport } from './routes/modules/$module'
@@ -55,6 +56,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const SocialMediaRoute = SocialMediaRouteImport.update({
   id: '/social-media',
   path: '/social-media',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffVoicePilotRoute = StaffVoicePilotRouteImport.update({
+  id: '/staff-voice-pilot',
+  path: '/staff-voice-pilot',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
@@ -97,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/outreach': typeof OutreachRoute
   '/reset-password': typeof ResetPasswordRoute
   '/social-media': typeof SocialMediaRoute
+  '/staff-voice-pilot': typeof StaffVoicePilotRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
@@ -111,6 +118,7 @@ export interface FileRoutesByTo {
   '/outreach': typeof OutreachRoute
   '/reset-password': typeof ResetPasswordRoute
   '/social-media': typeof SocialMediaRoute
+  '/staff-voice-pilot': typeof StaffVoicePilotRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
@@ -127,6 +135,7 @@ export interface FileRoutesById {
   '/outreach': typeof OutreachRoute
   '/reset-password': typeof ResetPasswordRoute
   '/social-media': typeof SocialMediaRoute
+  '/staff-voice-pilot': typeof StaffVoicePilotRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
@@ -143,6 +152,7 @@ export interface FileRouteTypes {
     | '/outreach'
     | '/reset-password'
     | '/social-media'
+    | '/staff-voice-pilot'
     | '/dashboard'
     | '/profile'
     | '/modules/$module'
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/outreach'
     | '/reset-password'
     | '/social-media'
+    | '/staff-voice-pilot'
     | '/dashboard'
     | '/profile'
     | '/modules/$module'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/outreach'
     | '/reset-password'
     | '/social-media'
+    | '/staff-voice-pilot'
     | '/_authenticated/dashboard'
     | '/_authenticated/profile'
     | '/modules/$module'
@@ -188,6 +200,7 @@ export interface RootRouteChildren {
   OutreachRoute: typeof OutreachRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SocialMediaRoute: typeof SocialMediaRoute
+  StaffVoicePilotRoute: typeof StaffVoicePilotRoute
   ModulesModuleRoute: typeof ModulesModuleRoute
   ApiPublicStaffVoiceRoute: typeof ApiPublicStaffVoiceRoute
   ModulesReportsDictionaryRoute: typeof ModulesReportsDictionaryRoute
@@ -243,6 +256,13 @@ declare module '@tanstack/react-router' {
       path: '/social-media'
       fullPath: '/social-media'
       preLoaderRoute: typeof SocialMediaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff-voice-pilot': {
+      id: '/staff-voice-pilot'
+      path: '/staff-voice-pilot'
+      fullPath: '/staff-voice-pilot'
+      preLoaderRoute: typeof StaffVoicePilotRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/dashboard': {
@@ -311,6 +331,7 @@ const rootRouteChildren: RootRouteChildren = {
   OutreachRoute: OutreachRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SocialMediaRoute: SocialMediaRoute,
+  StaffVoicePilotRoute: StaffVoicePilotRoute,
   ModulesModuleRoute: ModulesModuleRoute,
   ApiPublicStaffVoiceRoute: ApiPublicStaffVoiceRoute,
   ModulesReportsDictionaryRoute: ModulesReportsDictionaryRoute,

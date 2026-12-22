@@ -1113,6 +1113,11 @@ export type Database = {
         Args: { _actor: string; _event_id: string; _form?: Json; _input: Json }
         Returns: Json
       }
+      staff_voice_pilot_allowed: { Args: { _email: string }; Returns: boolean }
+      staff_voice_pilot_test: {
+        Args: { cid: string; code: string; op: string; uid: string }
+        Returns: Json
+      }
       staff_voice_test: {
         Args: {
           cid: string

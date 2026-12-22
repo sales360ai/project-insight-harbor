@@ -13,6 +13,7 @@ const config = z
     STAFF_VOICE_HEAD: z.string().regex(/^agent_\w+$/),
     STAFF_VOICE_GATE_KEY: z.string().min(40),
     STAFF_VOICE_READ_KEY: z.string().min(40),
+    STAFF_VOICE_PILOT: z.literal("true").optional(),
   })
   .refine(
     (c) =>
@@ -32,12 +33,28 @@ const input = z
   })
   .strict();
 
-async function exchange(args: object): Promise<unknown> {
+type Args = { op: string; uid: string; cid: string | null; code: string | null };
+// The pilot routine stores its own synthetic fixture, so it never receives a summary.
+async function exchange(args: Args & { summary_json?: unknown }, pilot = false): Promise<unknown> {
   const db = supabaseAdmin as unknown as {
     rpc: (name: string, args: object) => PromiseLike<{ data: unknown; error: unknown }>;
   };
-  const r = await db.rpc("staff_voice_test", args);
+  const { op, uid, cid, code } = args;
+  const r = pilot
+    ? await db.rpc("staff_voice_pilot_test", { op, uid, cid, code })
+    : await db.rpc("staff_voice_test", args);
   return r.error ? null : r.data;
+}
+export async function pilotAllowed(email: string) {
+  const db = supabaseAdmin as unknown as {
+    rpc: (name: string, args: object) => PromiseLike<{ data: unknown; error: unknown }>;
+  };
+  const r = await db.rpc("staff_voice_pilot_allowed", { _email: email });
+  return !r.error && r.data === true;
+}
+export async function approvePilot(uid: string, aal: unknown, code: string, run = exchange) {
+  if (aal !== "aal2" || !/^\d{8}$/.test(code)) return false;
+  return (await run({ op: "approve", uid, cid: null, code }, true)) === true;
 }
 export async function approveVoice(
   uid: string,
@@ -105,13 +122,10 @@ export async function voiceTool(
       b.op === "start"
         ? String(crypto.getRandomValues(new Uint32Array(1))[0]! % 100000000).padStart(8, "0")
         : null;
-    const result = await run({
-      op: b.op,
-      uid: c.STAFF_VOICE_UID,
-      cid: b.conversation,
-      code,
-      summary_json: null,
-    });
+    const result = await run(
+      { op: b.op, uid: c.STAFF_VOICE_UID, cid: b.conversation, code, summary_json: null },
+      c.STAFF_VOICE_PILOT === "true",
+    );
     if (read && result) return reply({ brief: result });
     if (b.op === "start" && result) return reply({ pairing: code });
     if (b.op === "transfer" && result === true) return reply({ route: "sales_head" });

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { approveVoice, voiceTool } from "./staff-voice.server";
+import { approvePilot, approveVoice, voiceTool } from "./staff-voice.server";
 const env = {
   STAFF_VOICE_ENABLED: "true",
   STAFF_VOICE_UID: "54294e42-c620-4925-b718-3f7c695c7d33",
@@ -101,4 +101,24 @@ it("only allows handoff with a positive database response and separate tool key"
   const read = { op: "read", current: env.STAFF_VOICE_HEAD };
   expect(await call(run, read, env.STAFF_VOICE_READ_KEY)).toEqual({ brief });
   expect(await call(run, read, env.STAFF_VOICE_READ_KEY)).toEqual({ route: "customer_support" });
+});
+it("pilot approval needs two-step sign-in and an eight-digit pairing, and never sends a summary", async () => {
+  const run = vi.fn().mockResolvedValue(true);
+  expect(await approvePilot(env.STAFF_VOICE_UID, "aal1", "12345678", run)).toBe(false);
+  expect(await approvePilot(env.STAFF_VOICE_UID, "aal2", "1234", run)).toBe(false);
+  expect(run).not.toHaveBeenCalled();
+  expect(await approvePilot(env.STAFF_VOICE_UID, "aal2", "12345678", run)).toBe(true);
+  expect(run).toHaveBeenCalledWith(
+    { op: "approve", uid: env.STAFF_VOICE_UID, cid: null, code: "12345678" },
+    true,
+  );
+  run.mockResolvedValue(null);
+  expect(await approvePilot(env.STAFF_VOICE_UID, "aal2", "12345678", run)).toBe(false);
+});
+it("uses the pilot routine for phone steps only when the pilot setting is on", async () => {
+  const run = vi.fn().mockResolvedValue({});
+  await call(run);
+  expect(run.mock.calls[0]?.[1]).toBe(false);
+  await call(run, {}, env.STAFF_VOICE_GATE_KEY, { ...env, STAFF_VOICE_PILOT: "true" });
+  expect(run.mock.calls[1]?.[1]).toBe(true);
 });
