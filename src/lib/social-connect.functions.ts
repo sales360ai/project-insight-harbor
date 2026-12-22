@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { connectGate, connectReturnUrl, publicAccounts, safeAuthUrl, zernioPlatforms, type ConnectGate, type LiveAccount } from "./social-connect-model";
+import { connectGate, connectReturnUrl, publicAccounts, resolveProfileId, safeAuthUrl, zernioPlatforms, type ConnectGate, type LiveAccount } from "./social-connect-model";
 
 type Ctx = { supabase: unknown; userId: string; claims: Record<string, unknown> };
 type Rpc = { rpc: (n: string, a?: object) => PromiseLike<{ data: unknown; error: { code?: string } | null }> };
@@ -12,8 +12,10 @@ async function gateFor(context: Ctx): Promise<ConnectGate> {
   return connectGate(admin.data === true, (roles.data ?? []).some((r) => r.role === "Super Admin"), context.claims["aal"]);
 }
 const config = () => {
-  const key = process.env["ZERNIO_API_KEY"]; const profileId = process.env["ZERNIO_PROFILE_ID"];
-  return key && profileId ? { key, profileId } : null;
+  const key = process.env["ZERNIO_API_KEY"]?.trim();
+  const profile = resolveProfileId(process.env["ZERNIO_PROFILE_ID"], process.env["ZERNIO_SOCIAL_PROFILE_ID"]);
+  if (profile.state === "mismatch") console.error("zernio profile settings disagree");
+  return key && profile.state === "ok" ? { key, profileId: profile.profileId } : null;
 };
 
 export type LiveChannels = { state: "ready" | "setup_required" | "failed" | "denied"; accounts: LiveAccount[]; gate: ConnectGate };

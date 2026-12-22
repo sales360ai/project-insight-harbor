@@ -74,3 +74,11 @@ export const gateMessage: Record<Exclude<ConnectGate, "ok">, string> = {
   admin: "Only a Super Admin signed in with two-step verification can connect or reconnect accounts.",
   mfa: "Two-step verification is required on your Super Admin sign-in before you can connect or reconnect accounts.",
 };
+
+export type ProfileSetting = { state: "ok"; profileId: string } | { state: "missing" | "mismatch" };
+/** ZERNIO_PROFILE_ID is the standard name; ZERNIO_SOCIAL_PROFILE_ID is an accepted alias. When both are set they must agree. */
+export function resolveProfileId(primary: string | undefined, alias: string | undefined): ProfileSetting {
+  const a = primary?.trim() || ""; const b = alias?.trim() || "";
+  if (a && b && a !== b) return { state: "mismatch" };
+  return a || b ? { state: "ok", profileId: a || b } : { state: "missing" };
+}

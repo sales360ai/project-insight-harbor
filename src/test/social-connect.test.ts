@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvedOrigins, connectGate, connectReturnUrl, publicAccounts, safeAuthUrl } from "@/lib/social-connect-model";
+import { approvedOrigins, connectGate, connectReturnUrl, publicAccounts, resolveProfileId, safeAuthUrl } from "@/lib/social-connect-model";
 
 describe("live social account connection", () => {
   it("lets only an administrator with two-step verification start a connection", () => {
@@ -46,5 +46,12 @@ describe("live social account connection", () => {
     expect(connectReturnUrl(approvedOrigins[2])).toBe(`${approvedOrigins[2]}/social-media?tab=channels`);
     expect(connectReturnUrl("https://evil.example")).toBe(`${approvedOrigins[0]}/social-media?tab=channels`);
     expect(connectReturnUrl(null)).toBe(`${approvedOrigins[0]}/social-media?tab=channels`);
+  });
+  it("uses one profile and refuses two profile settings that disagree", () => {
+    expect(resolveProfileId("p1", undefined)).toEqual({ state: "ok", profileId: "p1" });
+    expect(resolveProfileId(undefined, " p1 ")).toEqual({ state: "ok", profileId: "p1" });
+    expect(resolveProfileId("p1", "p1")).toEqual({ state: "ok", profileId: "p1" });
+    expect(resolveProfileId("p1", "p2")).toEqual({ state: "mismatch" });
+    expect(resolveProfileId("", undefined)).toEqual({ state: "missing" });
   });
 });
