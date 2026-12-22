@@ -1113,6 +1113,16 @@ export type Database = {
         Args: { _actor: string; _event_id: string; _form?: Json; _input: Json }
         Returns: Json
       }
+      staff_voice_test: {
+        Args: {
+          cid: string
+          code: string
+          op: string
+          summary_json: Json
+          uid: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       command_role:
