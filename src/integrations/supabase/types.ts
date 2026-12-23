@@ -899,6 +899,10 @@ export type Database = {
         Args: { _event_id: string; _input: Json; _source: string }
         Returns: Json
       }
+      command_ingest_website_test: {
+        Args: { _event_id: string; _payload: Json }
+        Returns: Json
+      }
       command_ingest_whatsapp_test_batch: {
         Args: { _events: Json }
         Returns: Json
