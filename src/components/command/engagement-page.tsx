@@ -1,4 +1,5 @@
 import { StaffBrief } from "./staff-brief";
+import { ProviderTemplates } from "./template-message";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -222,7 +223,7 @@ export function EngagementPage({
               </span>
               <span>Test only. Calling controls are reviewed separately.</span>
             </div>
-          ) : module !== "inbox" && (
+          ) : module !== "inbox" && module !== "templates" && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y py-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-2">
                 <span className="size-1.5 rounded-full bg-primary" />
@@ -236,6 +237,14 @@ export function EngagementPage({
                     : "Approval, execution and provider evidence remain separate"}
               </span>
             </div>
+          )}
+          {module === "templates" && (
+            <>
+              <ProviderTemplates test={test} records={current} />
+              <h2 className="mb-3 text-sm font-semibold">
+                {test ? "Sample internal drafts" : "Internal template drafts"}
+              </h2>
+            </>
           )}
           {module === "inbox" ? (
             <EngagementInbox

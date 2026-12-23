@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { listOutreachProspects, saveOutreachProspects, matchOutreachUpload, outreachBrevoResults, outreachBroadcastResults, previewOutreachAudience, saveOutreachDraft, type BrevoTestResult, type BroadcastTestResult } from "@/lib/outreach.functions";
+import { useProviderTemplates } from "./template-message";
 import { requestEngagementApproval } from "@/lib/engagement.functions";
 import { prospectImportRows, columnLabel, draftIdKeeper, mappedRow, mappingFields, mappingProblem, readPreview, readUploadMatch, rowOutcomeLabel, savedAudienceIds, staffChannels, staffCustomers, staffDrafts, suggestMapping, toUploadTable, uploadPreview, waTemplateError, UPLOAD_MAX_BYTES, type ColumnMapping, type StaffOutreachChannel, type UploadChannel, type UploadMatch, type UploadPreview, type UploadTable } from "@/lib/outreach-model";
 import type { CommandRecord } from "@/lib/command-model";
@@ -396,6 +397,7 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
   const uploadInput = useRef<HTMLInputElement>(null);
   const [waName, setWaName] = useState("");
   const [waLanguage, setWaLanguage] = useState("");
+  const waApproved = useProviderTemplates("WhatsApp", ch === "WhatsApp");
   const [savedPreviews, setSavedPreviews] = useState<Record<string, SavedPreview>>({});
   const [picked, setPicked] = useState<string[]>([]);
   const [subject, setSubject] = useState("");
@@ -531,6 +533,13 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
         {ch === "Email" && <label className="block text-sm font-semibold">Subject<input maxLength={200} className={`${input} mt-2`} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>}
         {ch === "WhatsApp" && (
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <label className="block min-w-0 text-sm font-semibold sm:col-span-2">Template approved by Meta
+              <select className={`${input} mt-2`} value={waApproved.data?.templates.find((t) => t.name === waName && t.language === waLanguage)?.id ?? ""} disabled={waApproved.isFetching}
+                onChange={(e) => { const t = waApproved.data?.templates.find((x) => x.id === e.target.value); if (t) { setWaName(t.name); setWaLanguage(t.language ?? ""); setMessage(t.body); } }}>
+                <option value="">{waApproved.isFetching ? "Loading approved templates…" : waApproved.data?.templates.length ? "Choose an approved template" : "Approved templates unavailable, enter the name below"}</option>
+                {waApproved.data?.templates.map((t) => <option key={t.id} value={t.id}>{t.name}, {t.language}</option>)}
+              </select>
+            </label>
             <label className="block min-w-0 text-sm font-semibold">Template name<input maxLength={512} placeholder="order_update" autoCapitalize="none" spellCheck={false} className={`${input} mt-2`} value={waName} onChange={(e) => setWaName(e.target.value)} /></label>
             <label className="block min-w-0 text-sm font-semibold">Template language<input maxLength={6} placeholder="en_US" autoCapitalize="none" spellCheck={false} className={`${input} mt-2`} value={waLanguage} onChange={(e) => setWaLanguage(e.target.value)} /></label>
           </div>

@@ -77,3 +77,9 @@
 
 # Inbound WhatsApp (Test)
 - [x] Verified receiver at /api/public/whatsapp/webhook, private delivery log, Test intake, statuses recorded separately
+
+# Message templates
+- [x] WhatsApp and Email tabs read provider templates server-side; individual Test follow-ups validated and recorded
+- [ ] Email tab data (Brevo is not connected to this project)
+- [ ] Signed-in on-screen check of the template follow-up window (needs a staff session)
+- [ ] Live template dispatch with delivery-status linking (not built; Test records only)

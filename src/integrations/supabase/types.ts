@@ -702,6 +702,88 @@ export type Database = {
           },
         ]
       }
+      command_template_messages: {
+        Row: {
+          block_reasons: string[]
+          channel: string
+          created_at: string
+          created_by: string
+          customer_record_id: string
+          delivery_state: string
+          environment: string
+          followup_record_id: string | null
+          id: string
+          outcome: string
+          preview: string
+          provider: string
+          provider_template_id: string
+          reference: string
+          request_key: string
+          subject: string | null
+          template_language: string | null
+          template_name: string
+          variables: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          block_reasons?: string[]
+          channel: string
+          created_at?: string
+          created_by?: string
+          customer_record_id: string
+          delivery_state?: string
+          environment?: string
+          followup_record_id?: string | null
+          id?: string
+          outcome: string
+          preview: string
+          provider: string
+          provider_template_id: string
+          reference?: string
+          request_key: string
+          subject?: string | null
+          template_language?: string | null
+          template_name: string
+          variables?: NonNullable<Json>
+        }
+        Update: {
+          block_reasons?: string[]
+          channel?: string
+          created_at?: string
+          created_by?: string
+          customer_record_id?: string
+          delivery_state?: string
+          environment?: string
+          followup_record_id?: string | null
+          id?: string
+          outcome?: string
+          preview?: string
+          provider?: string
+          provider_template_id?: string
+          reference?: string
+          request_key?: string
+          subject?: string | null
+          template_language?: string | null
+          template_name?: string
+          variables?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "command_template_messages_customer_record_id_fkey"
+            columns: ["customer_record_id"]
+            isOneToOne: false
+            referencedRelation: "command_records"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "command_template_messages_followup_record_id_fkey"
+            columns: ["followup_record_id"]
+            isOneToOne: false
+            referencedRelation: "command_records"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       command_user_roles: {
         Row: {
           created_at: string
