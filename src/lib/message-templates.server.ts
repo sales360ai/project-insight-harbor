@@ -8,6 +8,7 @@ import {
 } from "./message-templates-model";
 
 const GATEWAY = "https://connector-gateway.lovable.dev";
+const BREVO_API = "https://api.brevo.com/v3";
 const MAX_PAGES = 20;
 type Fetcher = typeof fetch;
 type Env = Record<string, string | undefined>;
@@ -23,11 +24,16 @@ async function read(
 ) {
   const gatewayKey = env["LOVABLE_API_KEY"],
     key = env[keyName];
-  if (!gatewayKey || !key) return { ok: false as const, status: 0, connected: false };
+  if (!key || (!gatewayKey && !(connector === "brevo" && !key.startsWith("lovc_"))))
+    return { ok: false as const, status: 0, connected: false };
   let res: Response;
   try {
-    res = await fetcher(`${GATEWAY}/${connector}${path}`, {
-      headers: { Authorization: `Bearer ${gatewayKey}`, "X-Connection-Api-Key": key },
+    // A Brevo key saved directly in project secrets is Brevo's own key: read Brevo itself. A connector key (lovc_) goes through the gateway.
+    const direct = connector === "brevo" && !key.startsWith("lovc_");
+    res = await fetcher(direct ? `${BREVO_API}${path}` : `${GATEWAY}/${connector}${path}`, {
+      headers: direct
+        ? { "api-key": key, Accept: "application/json" }
+        : { Authorization: `Bearer ${gatewayKey}`, "X-Connection-Api-Key": key },
       signal: AbortSignal.timeout(8000),
     });
   } catch {
@@ -35,7 +41,8 @@ async function read(
   }
   if (!res.ok) {
     console.error(`template catalogue ${connector} status ${res.status}`);
-    return { ok: false as const, status: res.status, connected: true };
+    const blockedIp = /unrecognised IP/i.test(await res.text().catch(() => ""));
+    return { ok: false as const, status: res.status, connected: true, blockedIp };
   }
   try {
     return { ok: true as const, body: obj(await res.json()) };
@@ -45,7 +52,7 @@ async function read(
 }
 const failed = (
   provider: string,
-  r: { status: number; connected: boolean },
+  r: { status: number; connected: boolean; blockedIp?: boolean },
   missing: string,
 ): TemplateCatalogue => ({
   connected: r.connected,
@@ -53,11 +60,13 @@ const failed = (
   total: 0,
   error: !r.connected
     ? missing
-    : r.status === 401 || r.status === 403
-      ? `${provider} refused the template list (HTTP ${r.status}). The connection needs permission to read templates.`
-      : r.status
-        ? `${provider} could not return templates right now (HTTP ${r.status}). Try again.`
-        : `${provider} did not answer in time. Try again.`,
+    : r.blockedIp
+      ? `${provider} blocked this app's server address (HTTP ${r.status}). In Brevo, open Security → Authorised IPs and turn off the IP restriction for API keys, then refresh.`
+      : r.status === 401 || r.status === 403
+        ? `${provider} refused the template list (HTTP ${r.status}). The connection needs permission to read templates.`
+        : r.status
+          ? `${provider} could not return templates right now (HTTP ${r.status}). Try again.`
+          : `${provider} did not answer in time. Try again.`,
 });
 
 /** Every page of Meta templates; only provider-approved ones are returned, `total` counts all of them. */
@@ -117,7 +126,7 @@ export async function brevoCatalogue(
       return failed(
         "Brevo",
         r,
-        "Brevo is not connected to this app, so saved email templates cannot be read. Connect Brevo under Connectors and link it to this project.",
+        "Brevo is not connected to this app, so saved email templates cannot be read. Save a Brevo key as BREVO_API_KEY or link Brevo under Connectors.",
       );
     const rows = Array.isArray(r.body["templates"]) ? r.body["templates"] : [];
     for (const row of rows) {
