@@ -122,3 +122,204 @@ it("uses the pilot routine for phone steps only when the pilot setting is on", a
   await call(run, {}, env.STAFF_VOICE_GATE_KEY, { ...env, STAFF_VOICE_PILOT: "true" });
   expect(run.mock.calls[1]?.[1]).toBe(true);
 });
+import { createHmac } from "node:crypto";
+import { staffCallEvent } from "./staff-voice.server";
+import { callCategory, INTERNAL_SALES_HEAD_AGENT, STAFF_CALL_TAB } from "./engagement-model";
+const direct = {
+  ...env,
+  STAFF_VOICE_DIRECT_LINE: "+910000000011",
+  STAFF_VOICE_DIRECT_CALLER: "+910000000012",
+};
+const dial = {
+  caller: direct.STAFF_VOICE_DIRECT_CALLER,
+  destination: direct.STAFF_VOICE_DIRECT_LINE,
+  initial: env.STAFF_VOICE_HEAD,
+  current: env.STAFF_VOICE_HEAD,
+};
+it("dedicated number: one approved lead status per call, released once", async () => {
+  const run = vi
+    .fn()
+    .mockResolvedValueOnce({}) // start
+    .mockResolvedValueOnce(null) // read before approval: not handed
+    .mockResolvedValueOnce(true) // approve
+    .mockResolvedValueOnce(true) // handed
+    .mockResolvedValueOnce(brief) // read
+    .mockResolvedValueOnce(null); // replay: not handed again
+  const { pairing } = await call(run, dial, env.STAFF_VOICE_GATE_KEY, direct);
+  expect(pairing).toMatch(/^\d{8}$/);
+  const read = { ...dial, op: "read" };
+  expect(await call(run, read, env.STAFF_VOICE_READ_KEY, direct)).toEqual({ authorized: false });
+  const approve = (area: string) =>
+    approveVoice(
+      env.STAFF_VOICE_UID,
+      env.STAFF_VOICE_EMAIL,
+      "aal2",
+      pairing,
+      brief,
+      direct,
+      run,
+      area,
+    );
+  expect(await approve("orders")).toBe(false);
+  expect(await approve("leads")).toBe(true);
+  expect(await call(run, read, env.STAFF_VOICE_READ_KEY, direct)).toEqual({
+    authorized: true,
+    brief,
+  });
+  expect(await call(run, read, env.STAFF_VOICE_READ_KEY, direct)).toEqual({ authorized: false });
+  expect(run).toHaveBeenCalledTimes(6);
+});
+for (const [name, change, key] of [
+  ["unknown caller", { caller: "+910000000099" }, env.STAFF_VOICE_GATE_KEY],
+  ["Meera's number", { destination: env.STAFF_VOICE_LINE }, env.STAFF_VOICE_GATE_KEY],
+  ["another current agent", { current: env.STAFF_VOICE_MEERA }, env.STAFF_VOICE_GATE_KEY],
+  ["a handoff request", { op: "transfer" }, env.STAFF_VOICE_GATE_KEY],
+  ["the start key used to read", { op: "read" }, env.STAFF_VOICE_GATE_KEY],
+  ["the read key used to start", {}, env.STAFF_VOICE_READ_KEY],
+] as const)
+  it("dedicated number refuses " + name, async () => {
+    const run = vi.fn();
+    expect(await call(run, { ...dial, ...change }, key, direct)).toEqual({ authorized: false });
+    expect(run).not.toHaveBeenCalled();
+  });
+it("dedicated number stays off until its own settings exist", async () => {
+  const run = vi.fn();
+  expect(await call(run, dial)).toEqual({ route: "customer_support" });
+  expect(run).not.toHaveBeenCalled();
+});
+
+const hookEnv = {
+  STAFF_VOICE_ENABLED: "true",
+  STAFF_VOICE_HEAD: INTERNAL_SALES_HEAD_AGENT,
+  STAFF_VOICE_DIRECT_LINE: direct.STAFF_VOICE_DIRECT_LINE,
+  STAFF_VOICE_DIRECT_CALLER: direct.STAFF_VOICE_DIRECT_CALLER,
+  STAFF_VOICE_WEBHOOK_SECRET: "synthetic-fixture-secret-0001",
+};
+const now = 1798000000000;
+const event = (change: object = {}, phone: object = {}) => ({
+  type: "post_call_transcription",
+  data: {
+    agent_id: INTERNAL_SALES_HEAD_AGENT,
+    conversation_id: "conv_fixture_0001",
+    status: "done",
+    transcript: [{ role: "user", message: "private words" }],
+    metadata: {
+      start_time_unix_secs: 1797999900,
+      call_duration_secs: 35,
+      termination_reason: "Client disconnected: 1000",
+      phone_call: {
+        direction: "inbound",
+        agent_number: direct.STAFF_VOICE_DIRECT_LINE,
+        external_number: direct.STAFF_VOICE_DIRECT_CALLER,
+        ...phone,
+      },
+    },
+    analysis: { transcript_summary: "Identity clarified." },
+    ...change,
+  },
+});
+const post = async (
+  payload: object,
+  save = vi.fn().mockResolvedValue(true),
+  secret = hookEnv.STAFF_VOICE_WEBHOOK_SECRET,
+  e: Record<string, unknown> = hookEnv,
+  at = now,
+) => {
+  const raw = JSON.stringify(payload);
+  const t = Math.floor(at / 1000);
+  const v0 = createHmac("sha256", secret)
+    .update(t + "." + raw)
+    .digest("hex");
+  const res = await staffCallEvent(
+    new Request("https://example.org", {
+      method: "POST",
+      headers: { "elevenlabs-signature": `t=${t},v0=${v0}` },
+      body: raw,
+    }),
+    e,
+    save,
+    now,
+  );
+  return { status: res.status, ...(await res.json()), save };
+};
+it("saves a signed Internal Sales Head call with audit fields only", async () => {
+  const r = await post(event());
+  expect(r).toMatchObject({ status: 200, outcome: "recorded" });
+  const saved = r.save.mock.calls[0]?.[0];
+  expect(saved).toEqual({
+    agent_id: INTERNAL_SALES_HEAD_AGENT,
+    conversation_id: "conv_fixture_0001",
+    event_type: "post_call_transcription",
+    provider_status: "done",
+    summary: "Identity clarified.",
+    start_time: "2026-12-23T04:25:00.000Z",
+    end_time: "2026-12-23T04:25:35.000Z",
+    duration: 35,
+    end_reason: "Client disconnected: 1000",
+  });
+  expect(JSON.stringify(saved)).not.toContain("+91");
+  expect(JSON.stringify(saved)).not.toContain("private words");
+});
+it("refuses unsigned, wrongly signed and stale staff call events", async () => {
+  expect(await post(event(), vi.fn(), "another-secret-000000000000")).toMatchObject({
+    status: 401,
+  });
+  expect(await post(event(), vi.fn(), undefined, hookEnv, now - 3600_000)).toMatchObject({
+    status: 401,
+  });
+  const bare = await staffCallEvent(
+    new Request("https://example.org", { method: "POST", body: "{}" }),
+    hookEnv,
+    vi.fn(),
+    now,
+  );
+  expect(bare.status).toBe(401);
+  const { STAFF_VOICE_WEBHOOK_SECRET: _, ...missing } = hookEnv;
+  const r = await post(event(), vi.fn(), undefined, missing);
+  expect(r).toMatchObject({ status: 503, outcome: "not_configured" });
+  expect(r.save).not.toHaveBeenCalled();
+});
+for (const [name, payload] of [
+  ["another agent", event({ agent_id: "agent_support" })],
+  ["another number", event({}, { agent_number: "+910000000001" })],
+  ["another caller", event({}, { external_number: "+910000000099" })],
+  ["an outbound call", event({}, { direction: "outbound" })],
+  ["another event kind", { ...event(), type: "post_call_audio" }],
+] as const)
+  it("acknowledges without saving " + name, async () => {
+    const r = await post(payload, vi.fn());
+    expect(r).toMatchObject({ status: 200, outcome: "ignored" });
+    expect(r.save).not.toHaveBeenCalled();
+  });
+it("asks the provider to retry when the call could not be saved", async () =>
+  expect(await post(event(), vi.fn().mockResolvedValue(false))).toMatchObject({
+    status: 503,
+    outcome: "retry",
+  }));
+it("files only the exact Internal Sales Head agent under the staff tab", () => {
+  const el = (details: object) => ({
+    source: "ElevenLabs",
+    details: { provider: "ElevenLabs", ...details },
+  });
+  expect(
+    callCategory(
+      el({ voice_agent_id: INTERNAL_SALES_HEAD_AGENT, voice_agent_role: "Internal Staff" }),
+    ),
+  ).toBe(STAFF_CALL_TAB);
+  expect(
+    callCategory(el({ voice_agent_id: "agent_other", voice_agent_role: "Internal Staff" })),
+  ).toBe("Other calls");
+  expect(
+    callCategory(el({ voice_agent: "Internal Sales Head", voice_agent_role: "Internal Staff" })),
+  ).toBe("Other calls");
+  // A staff call mislabelled by another ingest never lands in a customer tab.
+  expect(
+    callCategory(
+      el({
+        voice_agent_id: INTERNAL_SALES_HEAD_AGENT,
+        voice_agent_role: "Customer Support",
+        voice_agent: "Meera Customer Support Agent",
+      }),
+    ),
+  ).toBe("Other calls");
+});

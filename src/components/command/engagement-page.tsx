@@ -28,6 +28,7 @@ import {
   segmentCustomers,
   callTabs,
   callCategory,
+  STAFF_CALL_TAB,
   isSavedTestRecording,
   type CallTab,
   type EngagementModule,
@@ -264,7 +265,7 @@ export function EngagementPage({
                   className="mb-5 flex flex-wrap gap-1 border-b"
                 >
                   {[
-                    ...callTabs,
+                    ...callTabs.filter((t) => !test || t !== STAFF_CALL_TAB),
                     "Sales Mentor",
                     ...(can("configure") ? ["Calling Controls"] : []),
                   ].map((t) => (
@@ -658,6 +659,8 @@ export function EngagementPage({
                                 ? "No Customer Support calls from Meera have been saved yet."
                                 : tab === "Customer Advisor"
                                   ? "No Customer Advisor calls have been saved yet."
+                                  : tab === STAFF_CALL_TAB
+                                    ? "No Internal Sales Head staff calls have been saved yet."
                                   : "No other calls have been recorded."}
                         </p>
                       )}

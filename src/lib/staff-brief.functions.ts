@@ -57,6 +57,9 @@ export const readBrief = createServerFn({ method: "POST" })
       context.claims.aal,
       data.pairing,
       brief,
+      process.env,
+      undefined,
+      data.area,
     );
     return { ...brief, authorized };
   });

@@ -39,3 +39,4 @@
 - Provider templates are read only via src/lib/message-templates.server.ts; follow-ups go through recordTemplateTest into insert-only command_template_messages, never a send endpoint.
 - Imported quotation/proposal files live in private bucket command-sales-documents; src/lib/sales-import.functions.ts derives the record reference from uploader, file hash, customer and kind so retries never duplicate; contents are never parsed.
 - Bulk reference content is loaded by idempotent scripts in supabase/seed keyed on stable references that skip staff-edited rows; never from app code.
+- Internal Sales Head calls are saved only by the signed receiver src/routes/api/public/elevenlabs/staff-call.ts through the exact-agent service routine: audit fields and a short summary, never a recording, caller number or customer link; the dedicated-number approval path in staff-voice.server.ts has no handoff and releases one lead status once.

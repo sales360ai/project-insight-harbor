@@ -317,13 +317,17 @@ export function validateEngagement(
     throw new Error("A reason is required.");
 }
 
-export const callTabs = ["Customer Support · Meera", "Customer Advisor", "Other calls"] as const;
+export const STAFF_CALL_TAB = "Internal Sales Head · Staff";
+/** The one agent whose calls are staff-only; matched exactly, never by name. */
+export const INTERNAL_SALES_HEAD_AGENT = "agent_0001mad3z25aeapvmenk9xvkv4em";
+export const callTabs = ["Customer Support · Meera", "Customer Advisor", STAFF_CALL_TAB, "Other calls"] as const;
 export type CallTab = (typeof callTabs)[number];
 type CallLike = { source?: string | null; details?: unknown };
 /** One home per call, decided only by trusted provider metadata; never by customer name, title or transcript. */
 export function callCategory(r: CallLike): CallTab {
   const d = (r.details && typeof r.details === "object" && !Array.isArray(r.details) ? r.details : {}) as Record<string, unknown>;
   if (r.source !== "ElevenLabs" || d["provider"] !== "ElevenLabs") return "Other calls";
+  if (d["voice_agent_id"] === INTERNAL_SALES_HEAD_AGENT) return d["voice_agent_role"] === "Internal Staff" ? STAFF_CALL_TAB : "Other calls";
   if (d["voice_agent_role"] === "Customer Support" && d["voice_agent"] === "Meera Customer Support Agent") return "Customer Support · Meera";
   if (d["voice_agent"] === "Sales360 Customer Advisor") return "Customer Advisor";
   return "Other calls";
