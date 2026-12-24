@@ -83,3 +83,9 @@
 - [ ] Email tab data (Brevo is not connected to this project)
 - [ ] Signed-in on-screen check of the template follow-up window (needs a staff session)
 - [ ] Live template dispatch with delivery-status linking (not built; Test records only)
+
+# Quotations import and Sales360 content
+- [x] Separate Create quotation / Create proposal actions and a staff Import with private attachment storage
+- [x] Sales360 public-site catalogue (25) and knowledge (39) loaded as real staff records
+- [ ] Signed-in on-screen check of import, download of the original file and catalogue/knowledge lists (needs a staff session)
+- [ ] Publish: blocked while unrelated unpublished work (staff voice, Social profile, Message Templates) is on this branch
