@@ -65,6 +65,33 @@ export function publicAccounts(all: unknown, needingReconnect: unknown, profileI
 }
 
 export type ConnectGate = "ok" | "admin" | "mfa";
+
+export function facebookPublishTarget(all: unknown, disconnected: unknown, profileId: string) {
+  const accounts = list(all);
+  const broken = list(disconnected);
+  if (!accounts || !broken || !profileId) return null;
+  const facebook = accounts.map(obj).filter((a) =>
+    a?.["platform"] === "facebook" && idOf(a["profileId"]) === profileId);
+  if (facebook.length !== 1) return null;
+  const account = facebook[0]!;
+  const id = idOf(account["_id"]) ?? idOf(account["id"]);
+  if (!id || account["isActive"] === false ||
+      broken.some((a) => (idOf(obj(a)?.["_id"]) ?? idOf(obj(a)?.["id"])) === id)) return null;
+  const name = [account["displayName"], account["username"]].find(
+    (value): value is string => typeof value === "string" && !!value.trim());
+  return name ? { id, label: name.trim().slice(0, 80) } : null;
+}
+
+export function publishedFacebookPost(body: unknown) {
+  const post = obj(obj(body)?.["post"]);
+  const platforms = post?.["platforms"];
+  if (!Array.isArray(platforms) || platforms.length !== 1) return null;
+  const facebook = obj(platforms[0]);
+  if (facebook?.["platform"] !== "facebook" || facebook["status"] !== "published") return null;
+  const url = safeAuthUrl("facebook", facebook["platformPostUrl"]);
+  const id = idOf(post);
+  return url && id ? { url, id } : null;
+}
 /** Starting authorization needs an administrator signed in with two-step verification. */
 export function connectGate(isAdmin: boolean, isSuperAdmin: boolean, aal: unknown): ConnectGate {
   if (aal !== "aal2") return isSuperAdmin ? "mfa" : "admin";

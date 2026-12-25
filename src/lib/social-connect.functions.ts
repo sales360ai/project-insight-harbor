@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { connectGate, connectReturnUrl, publicAccounts, resolveProfileId, safeAuthUrl, zernioPlatforms, type ConnectGate, type LiveAccount } from "./social-connect-model";
+import { connectGate, connectReturnUrl, facebookPublishTarget, publicAccounts, resolveProfileId, safeAuthUrl, zernioPlatforms, type ConnectGate, type LiveAccount } from "./social-connect-model";
 
 type Ctx = { supabase: unknown; userId: string; claims: Record<string, unknown> };
 type Rpc = { rpc: (n: string, a?: object) => PromiseLike<{ data: unknown; error: { code?: string } | null }> };
@@ -18,7 +18,7 @@ const config = () => {
   return key && profile.state === "ok" ? { key, profileId: profile.profileId } : null;
 };
 
-export type LiveChannels = { state: "ready" | "setup_required" | "failed" | "denied"; accounts: LiveAccount[]; gate: ConnectGate };
+export type LiveChannels = { state: "ready" | "setup_required" | "failed" | "denied"; accounts: LiveAccount[]; gate: ConnectGate; facebookPage?: string };
 
 /** Live connection status for the configured Zernio profile. Returns public labels and state only. */
 export const listSocialAccounts = createServerFn({ method: "POST" })
@@ -35,7 +35,30 @@ export const listSocialAccounts = createServerFn({ method: "POST" })
       zernioGet("/accounts", { profileId: cfg.profileId, status: "disconnected" }, cfg.key),
     ]);
     const accounts = all.ok && broken.ok ? publicAccounts(all.body, broken.body, cfg.profileId) : null;
-    return accounts ? { state: "ready", accounts, gate } : { state: "failed", accounts: [], gate };
+    const page = gate === "ok" && all.ok && broken.ok ? facebookPublishTarget(all.body, broken.body, cfg.profileId) : null;
+    return accounts
+      ? { state: "ready", accounts, gate, ...(page ? { facebookPage: page.label } : {}) }
+      : { state: "failed", accounts: [], gate };
+  });
+
+export const publishFacebookFromCommandCentre = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value) => z.object({
+    content: z.string().trim().min(1).max(5000),
+    page: z.string().min(1).max(80),
+  }).strict().parse(value))
+  .handler(async ({ context, data }) => {
+    if (await gateFor(context) !== "ok") return { state: "denied" } as const;
+    const cfg = config();
+    if (!cfg) return { state: "unavailable" } as const;
+    const { zernioGet, publishFacebookText } = await import("./social-connect.server");
+    const [all, broken] = await Promise.all([
+      zernioGet("/accounts", { profileId: cfg.profileId }, cfg.key),
+      zernioGet("/accounts", { profileId: cfg.profileId, status: "disconnected" }, cfg.key),
+    ]);
+    const page = all.ok && broken.ok ? facebookPublishTarget(all.body, broken.body, cfg.profileId) : null;
+    if (!page || page.label !== data.page) return { state: "unavailable" } as const;
+    return publishFacebookText(cfg.key, page.id, data.content);
   });
 
 export type ConnectStart = { ok: true; url: string } | { ok: false; reason: "admin" | "mfa" | "setup" | "failed" };
