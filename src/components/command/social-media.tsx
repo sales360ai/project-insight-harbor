@@ -25,6 +25,7 @@ import { Tabs } from "./admin-common";
 import { CommandShell } from "./shell";
 import { useWorkspace } from "./workspace";
 import { LiveChannelStatus, LiveChannelsSummary, useLiveChannels } from "./social-channels";
+import { FacebookPublish } from "./facebook-publish";
 import {
   channels,
   socialTabs,
@@ -128,7 +129,7 @@ export function SocialMediaPage({ initialTab }: { initialTab?: string } = {}) {
   const trendsBusy = useRef(false);
   const sessionVersion = useRef(0);
   const [tab, setTab] = useState<SocialTab>(initialTab === "channels" ? "Channels" : "Create Content");
-  const liveChannels = useLiveChannels(!!workspace && !!user, tab === "Channels");
+  const liveChannels = useLiveChannels(!!workspace && !!user, tab === "Channels" || tab === "Posting");
   const [mode, setMode] = useState<"own" | "ai">("ai");
   const startOwn = () => {
     setMode("own");
@@ -911,6 +912,13 @@ export function SocialMediaPage({ initialTab }: { initialTab?: string } = {}) {
                   Simulate publishing
                 </Button>
               </div>
+              {liveChannels.live.data?.facebookPage && (
+                <FacebookPublish
+                  page={liveChannels.live.data.facebookPage}
+                  caption={postCaption(draft, "Facebook")}
+                  hasMedia={attachments.length > 0}
+                />
+              )}
             </section>
             <aside className="min-w-0">
               <div className="mb-4 flex flex-wrap gap-2">

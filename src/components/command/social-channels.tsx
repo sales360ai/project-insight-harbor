@@ -59,7 +59,7 @@ export function LiveChannelsSummary({ staff, s }: { staff: boolean; s: LiveState
       {s.live.phase === "done" && d?.state === "denied" && <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft p-3 text-sm text-danger">You do not have permission to view live channel status.</p>}
       {s.live.phase === "done" && d && d.state !== "denied" && d.gate !== "ok" && <p className="text-xs text-muted-foreground">{gateMessage[d.gate]}</p>}
       {s.connectError && <p role="alert" className="text-sm text-danger">{s.connectError}</p>}
-      <p className="text-xs text-muted-foreground">Connecting opens the platform's own sign-in. Status always comes from this live list, never from the return link. No live publishing.</p>
+      <p className="text-xs text-muted-foreground">Connecting opens the platform's sign-in. The Posting tab supports live Facebook text posts when a single connected Page is available.</p>
     </section>
   );
 }
