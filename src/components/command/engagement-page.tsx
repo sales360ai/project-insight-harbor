@@ -1,4 +1,4 @@
-import { StaffBrief } from "./staff-brief";
+import { StaffBrief, StaffCallApproval } from "./staff-brief";
 import { ProviderTemplates } from "./template-message";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -168,10 +168,7 @@ export function EngagementPage({
                 : "Communication"}{" "}
             / {moduleNames[module]}
           </p>
-          <h1 className="command-title">
-            {moduleNames[module]}
-            
-          </h1>
+          <h1 className="command-title">{moduleNames[module]}</h1>
         </div>
         {can("create") && (
           <Button size="sm" onClick={() => setForm({ module })}>
@@ -224,20 +221,23 @@ export function EngagementPage({
               </span>
               <span>Test only. Calling controls are reviewed separately.</span>
             </div>
-          ) : module !== "inbox" && module !== "templates" && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y py-3 text-xs text-muted-foreground">
-              <span className="flex items-center gap-2">
-                <span className="size-1.5 rounded-full bg-primary" />
-                Integration not connected.
-              </span>
-              <span>
-                {module === "knowledge"
-                  ? "Private uploads, publication requires approval"
-                  : module === "calls"
-                    ? "Calling not operational, readiness checks required"
-                    : "Approval, execution and provider evidence remain separate"}
-              </span>
-            </div>
+          ) : (
+            module !== "inbox" &&
+            module !== "templates" && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y py-3 text-xs text-muted-foreground">
+                <span className="flex items-center gap-2">
+                  <span className="size-1.5 rounded-full bg-primary" />
+                  Integration not connected.
+                </span>
+                <span>
+                  {module === "knowledge"
+                    ? "Private uploads, publication requires approval"
+                    : module === "calls"
+                      ? "Calling not operational, readiness checks required"
+                      : "Approval, execution and provider evidence remain separate"}
+                </span>
+              </div>
+            )
           )}
           {module === "templates" && (
             <>
@@ -304,8 +304,10 @@ export function EngagementPage({
                   ))}
                 </div>
               )}
+              {module === "calls" && tab === STAFF_CALL_TAB && !test && <StaffCallApproval />}
               {module === "calls" && tab === "Sales Mentor" ? (
-                <section className="max-w-4xl">{!test && <StaffBrief />}
+                <section className="max-w-4xl">
+                  {!test && <StaffBrief />}
                   <h2 className="mb-4 text-lg font-semibold">
                     Internal Sales Mentor <span className="status-badge ai ml-2">Read-only</span>
                   </h2>
@@ -661,7 +663,7 @@ export function EngagementPage({
                                   ? "No Customer Advisor calls have been saved yet."
                                   : tab === STAFF_CALL_TAB
                                     ? "No Internal Sales Head staff calls have been saved yet."
-                                  : "No other calls have been recorded."}
+                                    : "No other calls have been recorded."}
                         </p>
                       )}
                     </section>
@@ -721,4 +723,3 @@ export function EngagementPage({
     </CommandShell>
   );
 }
-

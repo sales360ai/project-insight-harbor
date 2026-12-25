@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { areas, type Area } from "@/lib/staff-brief";
-import { readBrief } from "@/lib/staff-brief.functions";
+import { approveDirectCall, readBrief } from "@/lib/staff-brief.functions";
 import { moduleNames } from "@/lib/command-model";
 import { Button } from "@/components/ui/button";
 export function StaffBrief() {
@@ -103,6 +103,82 @@ export function StaffBrief() {
         />
         <Button type="submit" disabled={busy || !ref.trim()}>
           {busy ? "Checking…" : pairing ? "Allow this status once by phone" : "Check status"}
+        </Button>
+      </div>
+      <p role="status" className="break-words">
+        {answer}
+      </p>
+    </form>
+  );
+}
+/** Dedicated Internal Sales Head number: approve one Test lead status for the caller's own call. */
+export function StaffCallApproval() {
+  const [ref, setRef] = useState("");
+  const [pairing, setPairing] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const approve = useServerFn(approveDirectCall);
+  const ready = /^\d{8}$/.test(pairing) && ref.trim().length > 1;
+  return (
+    <form
+      className="panel p-4 mb-5 space-y-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy || !ready) return;
+        setBusy(true);
+        setAnswer("");
+        try {
+          const r = await approve({ data: { reference: ref.trim(), pairing } });
+          setAnswer(
+            r.authorized
+              ? "Approved once for this call. Ask the Sales Head for the status within 60 seconds."
+              : "Not approved. Check the code, the Test lead reference and your two-step sign-in. No access granted.",
+          );
+        } catch {
+          setAnswer("Approval unavailable. Check your session and try again.");
+        } finally {
+          setPairing("");
+          setBusy(false);
+        }
+      }}
+    >
+      <h3 className="font-semibold">Approve one call</h3>
+      <p className="text-sm">
+        Test leads only. Call the Internal Sales Head number, then enter the eight digits it reads
+        during your own call. One lead status is released once. Never enter a login code.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <input
+          className="form-input"
+          aria-label="Test lead reference"
+          placeholder="Test lead reference"
+          value={ref}
+          disabled={busy}
+          required
+          maxLength={100}
+          onChange={(e) => {
+            setRef(e.target.value);
+            setAnswer("");
+          }}
+        />
+        <input
+          className="form-input"
+          aria-label="Call pairing code"
+          placeholder="Eight-digit call code"
+          inputMode="numeric"
+          autoComplete="off"
+          pattern="[0-9]{8}"
+          value={pairing}
+          disabled={busy}
+          required
+          maxLength={8}
+          onChange={(e) => {
+            setPairing(e.target.value.replace(/\D/g, ""));
+            setAnswer("");
+          }}
+        />
+        <Button type="submit" disabled={busy || !ready}>
+          {busy ? "Approving…" : "Approve one call"}
         </Button>
       </div>
       <p role="status" className="break-words">

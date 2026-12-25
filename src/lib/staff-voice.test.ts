@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { approvePilot, approveVoice, voiceTool } from "./staff-voice.server";
+import { approveDirect, approvePilot, approveVoice, voiceTool } from "./staff-voice.server";
+import { briefing } from "./staff-brief";
 const env = {
   STAFF_VOICE_ENABLED: "true",
   STAFF_VOICE_UID: "54294e42-c620-4925-b718-3f7c695c7d33",
@@ -322,4 +323,72 @@ it("files only the exact Internal Sales Head agent under the staff tab", () => {
       }),
     ),
   ).toBe("Other calls");
+});
+const directEnv = { STAFF_VOICE_ENABLED: "true", STAFF_VOICE_DIRECT_LINE: "+918000000001" };
+const directUid = "5f3320a4-c1cf-4348-8e70-7289f2ca0d32";
+const lead = {
+  module: "leads",
+  reference: "ENQ-TEST",
+  environment: "Test",
+  is_demo: false,
+  status: "New",
+  due_at: null,
+  updated_at: "2026-12-25",
+  approval_state: "Not required",
+} as Parameters<typeof briefing>[0][number];
+it("dedicated approval: the exact staff account with two-step sign-in approves one Test lead", async () => {
+  const run = vi.fn().mockResolvedValue(true);
+  const b = briefing([lead], "leads", "ENQ-TEST");
+  // Independent of the Meera and pilot settings: none of them are present here.
+  expect(await approveDirect(directUid, "aal2", "12345678", b, directEnv, run)).toBe(true);
+  expect(run).toHaveBeenCalledExactlyOnceWith({
+    op: "approve",
+    uid: directUid,
+    cid: null,
+    code: "12345678",
+    summary_json: { reference: "ENQ-TEST", status: "New", approval: null, updated: "2026-12-25" },
+  });
+  // A code the database does not accept (wrong, expired or already used) grants nothing.
+  expect(
+    await approveDirect(
+      directUid,
+      "aal2",
+      "87654321",
+      b,
+      directEnv,
+      vi.fn().mockResolvedValue(null),
+    ),
+  ).toBe(false);
+});
+it("dedicated approval refuses a wrong account, no two-step sign-in, a bad code and an incomplete setup", async () => {
+  const run = vi.fn();
+  const b = briefing([lead], "leads", "ENQ-TEST");
+  for (const [uid, aal, code, e] of [
+    [env.STAFF_VOICE_UID, "aal2", "12345678", directEnv],
+    [directUid, "aal1", "12345678", directEnv],
+    [directUid, "aal2", "", directEnv],
+    [directUid, "aal2", "1234567", directEnv],
+    [directUid, "aal2", "1234567a", directEnv],
+    [directUid, "aal2", "12345678", { ...directEnv, STAFF_VOICE_ENABLED: "false" }],
+    [directUid, "aal2", "12345678", { STAFF_VOICE_ENABLED: "true" }],
+    [directUid, "aal2", "12345678", { ...directEnv, STAFF_VOICE_DIRECT_UID: "not-an-id" }],
+    [directUid, "aal2", "12345678", { ...directEnv, STAFF_VOICE_DIRECT_UID: env.STAFF_VOICE_UID }],
+  ] as const)
+    expect(await approveDirect(uid, aal, code, b, e, run)).toBe(false);
+  expect(run).not.toHaveBeenCalled();
+});
+it("dedicated approval refuses a Live, sample, ambiguous or non-lead record", async () => {
+  const run = vi.fn();
+  for (const rows of [
+    [{ ...lead, environment: "Live" }],
+    [{ ...lead, is_demo: true }],
+    [{ ...lead, module: "orders" }],
+    [lead, lead],
+    [],
+  ]) {
+    const b = briefing(rows as Parameters<typeof briefing>[0], "leads", "ENQ-TEST");
+    expect(b).toBeNull();
+    expect(await approveDirect(directUid, "aal2", "12345678", b, directEnv, run)).toBe(false);
+  }
+  expect(run).not.toHaveBeenCalled();
 });

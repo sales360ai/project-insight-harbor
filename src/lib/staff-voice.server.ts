@@ -101,6 +101,37 @@ export async function approveVoice(
     })) === true
   );
 }
+// Dedicated Internal Sales Head number: its own staff identity, independent of the Meera and pilot settings.
+// The ID is not a secret; STAFF_VOICE_DIRECT_UID may replace it and must then be a valid ID.
+const DIRECT_STAFF_UID = "5f3320a4-c1cf-4348-8e70-7289f2ca0d32";
+const directConfig = z.object({
+  STAFF_VOICE_ENABLED: z.literal("true"),
+  STAFF_VOICE_DIRECT_LINE: z.string().regex(/^\+91\d{10}$/),
+  STAFF_VOICE_DIRECT_UID: z.string().uuid().default(DIRECT_STAFF_UID),
+});
+/** One call, one lead status: only the dedicated staff account, signed in with two-step verification, with the code read on its own call. */
+export async function approveDirect(
+  uid: string,
+  aal: unknown,
+  code: string,
+  brief: ReturnType<typeof briefing>,
+  env: Record<string, unknown> = process.env,
+  run: (args: Args & { summary_json?: unknown }) => Promise<unknown> = exchange,
+) {
+  const c = directConfig.safeParse(env).data;
+  if (!c || !brief || uid !== c.STAFF_VOICE_DIRECT_UID || aal !== "aal2" || !/^\d{8}$/.test(code))
+    return false;
+  const { reference, status, approval, updated } = brief;
+  return (
+    (await run({
+      op: "approve",
+      uid,
+      cid: null,
+      code,
+      summary_json: { reference, status, approval, updated },
+    })) === true
+  );
+}
 export async function voiceTool(
   req: Request,
   env: Record<string, unknown> = process.env,
