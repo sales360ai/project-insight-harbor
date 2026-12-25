@@ -18,6 +18,7 @@ import {
   type TemplateTestResult,
 } from "@/lib/message-templates.functions";
 import { useWorkspace } from "./workspace";
+import { EnquiryAckCheck } from "./enquiry-ack";
 
 const channels: TemplateChannel[] = ["WhatsApp", "Email"];
 const followupModules = [
@@ -251,6 +252,7 @@ export function ProviderTemplates({ test, records }: { test: boolean; records: C
           </p>
         </div>
       )}
+      {!test && channel === "Email" && <EnquiryAckCheck records={records} />}
       {use && (
         <TemplateMessageDialog records={records} template={use} onClose={() => setUse(null)} />
       )}

@@ -33,7 +33,7 @@ export type TemplateCatalogue = {
 
 export const TEST_NOT_SENT = "Test activity — not sent to a customer.";
 const WA_VAR = /\{\{\s*(\w+)\s*\}\}/g;
-const EMAIL_VAR = /\{\{\s*params\.([\w.]+)\s*(?:\|[^}]*)?\}\}/g;
+export const EMAIL_VAR = /\{\{\s*params\.([\w.]+)\s*(?:\|[^}]*)?\}\}/g;
 const obj = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
