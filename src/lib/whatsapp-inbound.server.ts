@@ -10,6 +10,7 @@ export interface InboundStore {
   update(id: string, patch: RowPatch): Promise<void>;
   pending(excludeId: string, limit: number): Promise<EventRow[]>;
   ingest(events: InboundEvent[]): Promise<IngestFailure | null>;
+  replyToStaffGreeting?(event: InboundEvent): Promise<void>;
 }
 type Deps = { secret: string | undefined; store: InboundStore; sleep?: (ms: number) => Promise<void> };
 
@@ -45,14 +46,21 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
   for (let i = 0; i < plan.events.length; i += INGEST_BATCH) {
     const chunk = plan.events.slice(i, i + INGEST_BATCH);
     const failure = await ingestWithRetry(store, chunk, sleep);
-    if (!failure) { accepted += chunk.length; continue; }
+    if (!failure) {
+      accepted += chunk.length;
+      for (const event of chunk) await store.replyToStaffGreeting?.(event).catch(() => log({ kind: "staff_reply_error" }));
+      continue;
+    }
     if (failure.transient) return defer(failure);
     category = failure.category;
     if (chunk.length === 1) { rejected += 1; continue; }
     // One rejected event must not hold back the rest of its batch.
     for (const single of chunk) {
       const one = await ingestWithRetry(store, [single], sleep);
-      if (!one) accepted += 1;
+      if (!one) {
+        accepted += 1;
+        await store.replyToStaffGreeting?.(single).catch(() => log({ kind: "staff_reply_error" }));
+      }
       else if (one.transient) return defer(one);
       else { rejected += 1; category = one.category; }
     }
@@ -93,6 +101,7 @@ export async function handleWhatsAppWebhook(request: Request, { secret, store, s
 /** Store backed by the private delivery log and the server-only Test intake function. */
 export async function databaseStore(): Promise<InboundStore> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { replyToStaffGreeting } = await import("./whatsapp-greeting.server");
   const table = () => supabaseAdmin.from("whatsapp_webhook_events");
   return {
     async save(deliveryId, event, payload) {
@@ -117,6 +126,24 @@ export async function databaseStore(): Promise<InboundStore> {
         const { data, error } = await supabaseAdmin.rpc("command_ingest_whatsapp_test_batch", { _events: events }).abortSignal(AbortSignal.timeout(2500));
         return classifyIngest({ data, error }, events.length);
       } catch { return { transient: true, category: "network" }; }
+    },
+    async replyToStaffGreeting(event) {
+      const db = supabaseAdmin as unknown as {
+        rpc: (name: string, args: object) => PromiseLike<{ data: unknown; error: unknown }>;
+      };
+      const result = await replyToStaffGreeting(event, process.env, async (message) => {
+        const { data, error } = await db.rpc("command_claim_whatsapp_staff_greeting", {
+          _message_id: message.message_id, _recipient: message.from,
+        });
+        return !error && data === true;
+      });
+      if (result.state === "skipped") return;
+      await db.rpc("command_record_whatsapp_staff_greeting", {
+        _message_id: event.message_id,
+        _state: result.state,
+        _provider_id: result.state === "accepted" ? result.messageId : null,
+      });
+      log({ kind: "staff_greeting", state: result.state });
     },
   };
 }
