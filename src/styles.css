@@ -377,3 +377,67 @@ input[type=date], input[type=datetime-local] { min-width:0; }
 .panel.px-4.py-3 > div:first-child svg { flex-shrink:0; }
 /* Screen-reader-only labels stay inside their scroll area instead of widening the page. */
 :is(.overflow-x-auto, .overflow-auto):not(.fixed, .absolute, .sticky, .command-dialog) { position:relative; }
+
+/* Channel identity: tabs and the chat surface take the colour of the channel in view. */
+[data-channel] { --ch:var(--primary); --ch-on:#fff; --ch-grad:linear-gradient(var(--ch),var(--ch)); --ch-head:var(--ch-grad); --ch-wall:color-mix(in oklab,var(--ch) 7%,var(--surface)); --ch-out:color-mix(in oklab,var(--ch) 18%,var(--surface)); --ch-in:var(--surface); }
+[data-channel="WhatsApp"] { --ch:#25D366; --ch-on:#06301A; --ch-head:#008069; --ch-wall:#EFEAE2; --ch-out:#D9FDD3; --ch-in:#FFFFFF; }
+.dark [data-channel="WhatsApp"] { --ch-wall:#0B141A; --ch-out:#005C4B; --ch-in:#202C33; }
+[data-channel="Email"] { --ch:#EA4335; }
+[data-channel="Website chat"] { --ch:#EA580C; }
+[data-channel="SMS replies"] { --ch:#7C3AED; }
+[data-channel="Facebook"] { --ch:#1877F2; }
+[data-channel="Instagram"] { --ch:#DD2A7B; --ch-grad:linear-gradient(45deg,#F58529 0%,#DD2A7B 50%,#8134AF 100%); }
+[data-channel="LinkedIn"] { --ch:#0A66C2; }
+.channel-tab { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 16px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; background:var(--surface); color:var(--ink); box-shadow:var(--surface-shadow),var(--card-edge); transition:background-color 150ms var(--ease), color 150ms var(--ease); }
+.channel-tab svg { color:var(--ch); flex-shrink:0; }
+.channel-tab:hover { background:color-mix(in oklab,var(--ch) 12%,var(--surface)); }
+.channel-tab:focus-visible { outline:2px solid var(--ch); outline-offset:2px; }
+.channel-tab .count { min-width:22px; padding:1px 7px; border-radius:999px; font-size:11px; text-align:center; background:color-mix(in oklab,var(--ch) 14%,var(--surface)); }
+.channel-tab[aria-selected="true"] { background:var(--ch-grad); color:var(--ch-on); }
+.channel-tab[aria-selected="true"] svg { color:inherit; }
+.channel-tab[aria-selected="true"] .count { background:rgba(255,255,255,.28); }
+.channel-dot { display:inline-block; width:8px; height:8px; border-radius:999px; background:var(--ch-grad); flex-shrink:0; }
+.chat-head { background:var(--ch-head); color:#fff; border-bottom:0 !important; }
+.chat-head .text-muted-foreground { color:rgba(255,255,255,.82); }
+.chat-head .status-badge { background:rgba(255,255,255,.2); color:#fff; }
+.chat-avatar { display:flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:999px; background:rgba(255,255,255,.22); flex-shrink:0; }
+.chat-wall { background:var(--ch-wall); }
+.chat-bubble { position:relative; border-radius:12px; padding:10px 14px; box-shadow:0 1px 1px rgba(15,20,50,.12); }
+.chat-bubble.in { background:var(--ch-in); border-top-left-radius:2px; }
+.chat-bubble.out { background:var(--ch-out); border-top-right-radius:2px; }
+.chat-note { background:color-mix(in oklab,var(--warning-soft) 80%,var(--surface)); border-radius:12px; }
+
+/* Appointment calendar. */
+.cal-cell { display:flex; flex-direction:column; align-items:flex-start; min-height:56px; padding:6px; border-radius:12px; background:var(--surface-2); text-align:left; overflow:hidden; transition:background-color 150ms var(--ease), box-shadow 150ms var(--ease); }
+@media (min-width:640px) { .cal-cell { min-height:96px; padding:8px; border-radius:14px; } }
+.cal-cell:hover { background:var(--surface-3); }
+.cal-cell.weekend { background-image:repeating-linear-gradient(135deg, transparent 0 6px, var(--border) 6px 7px); }
+.cal-cell.out { opacity:.45; }
+.cal-cell.today .cal-num { background:var(--primary); color:var(--primary-foreground); }
+.cal-cell.selected { box-shadow:0 0 0 2px var(--primary); background:var(--primary-soft); }
+.cal-cell:focus-visible { outline:2px solid var(--primary); outline-offset:1px; }
+.cal-num { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 4px; border-radius:999px; font-size:12px; font-weight:600; }
+.cal-chip { display:block; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:2px 4px; border-radius:6px; font-size:10px; letter-spacing:-.01em; font-weight:600; background:var(--primary-soft); color:var(--primary); }
+.cal-chip.good, .cal-pill.good { background:var(--success-soft); color:var(--success); }
+.cal-chip.bad, .cal-pill.bad { background:var(--danger-soft); color:var(--danger); }
+.cal-chip.wait, .cal-pill.wait { background:var(--warning-soft); color:var(--warning); }
+.cal-pill { height:32px; display:flex; align-items:center; padding:0 12px; border-radius:999px; font-size:12px; font-weight:700; }
+.cal-dot { width:6px; height:6px; border-radius:999px; background:var(--warning); }
+.cal-dot.good { background:var(--success); } .cal-dot.bad { background:var(--danger); }
+.cal-bar { display:block; height:6px; border-radius:999px; background:var(--warning); }
+.cal-bar.good { background:var(--success); } .cal-bar.bad { background:var(--danger); }
+.cal-hero { background:linear-gradient(180deg, var(--primary-soft), transparent); }
+
+/* Task board. */
+.task-track { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(260px,1fr); gap:14px; min-width:min-content; }
+.task-col { --col:var(--ink-3); min-height:420px; padding:12px; border-radius:20px; background:var(--surface-2); border-top:3px solid var(--col); transition:box-shadow 150ms var(--ease); }
+.task-col.over { box-shadow:0 0 0 2px var(--col); }
+.task-col[data-status="Pending"] { --col:var(--warning); }
+.task-col[data-status="In progress"] { --col:var(--primary); }
+.task-col[data-status="Completed"] { --col:var(--success); }
+.task-col[data-status="Overdue"] { --col:var(--danger); }
+.task-dot { width:8px; height:8px; border-radius:999px; background:var(--col); }
+.task-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; background:var(--surface-2); color:var(--ink-2); }
+.task-chip.bad { background:var(--danger-soft); color:var(--danger); }
+.task-chip.wait { background:var(--warning-soft); color:var(--warning); }
+.task-chip.ai { background:var(--primary-soft); color:var(--primary); }
