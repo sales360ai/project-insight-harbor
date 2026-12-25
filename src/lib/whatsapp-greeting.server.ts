@@ -20,21 +20,31 @@ export async function replyToStaffGreeting(
     !env["LOVABLE_API_KEY"] || !env["WHATSAPP_API_KEY"]
   ) return { state: "skipped" } as const;
   if (!(await claim(event))) return { state: "skipped" } as const;
-  try {
-    const res = await fetcher("https://connector-gateway.lovable.dev/whatsapp/messages", {
+  const send = (body: object, timeout: number) =>
+    fetcher("https://connector-gateway.lovable.dev/whatsapp/messages", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${env["LOVABLE_API_KEY"]}`,
         "X-Connection-Api-Key": env["WHATSAPP_API_KEY"],
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        messaging_product: "whatsapp", to: event.from.slice(1), type: "text",
-        text: { body: greeting },
-      }),
-      signal: AbortSignal.timeout(6000),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
       redirect: "error",
     });
+  try {
+    await send({
+      messaging_product: "whatsapp", status: "read", message_id: event.message_id,
+      typing_indicator: { type: "text" },
+    }, 2000);
+  } catch {
+    // A receipt failure must not prevent the customer reply.
+  }
+  try {
+    const res = await send({
+        messaging_product: "whatsapp", to: event.from.slice(1), type: "text",
+        text: { body: greeting },
+    }, 6000);
     if (!res.ok) return { state: res.status >= 500 ? "unconfirmed" : "rejected" } as const;
     const body = await res.json();
     const messageId = body?.messages?.[0]?.id;
