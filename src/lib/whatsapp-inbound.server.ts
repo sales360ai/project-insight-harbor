@@ -14,13 +14,14 @@ export interface InboundStore {
   replyToStaffGreeting?(event: InboundEvent): Promise<void>;
 }
 type WaitUntil = (task: Promise<void>) => void;
-type Deps = { secret: string | undefined; store: InboundStore; sleep?: (ms: number) => Promise<void>; waitUntil?: WaitUntil };
+type Deps = { secret: string | undefined; store: InboundStore; sleep?: (ms: number) => Promise<void>; waitUntil?: WaitUntil | undefined };
 
 export function requestWaitUntil(request: Request, context?: unknown): WaitUntil | undefined {
   const workerRequest = request as Request & { waitUntil?: WaitUntil };
   if (typeof workerRequest.waitUntil === "function") return workerRequest.waitUntil.bind(request);
   const workerContext = context as { waitUntil?: WaitUntil } | undefined;
   if (typeof workerContext?.waitUntil === "function") return workerContext.waitUntil.bind(workerContext);
+  return undefined;
 }
 
 const COLUMNS = "id,event,payload,processed_at,attempts";
@@ -173,6 +174,11 @@ export async function databaseStore(): Promise<InboundStore> {
         if (error || !data || typeof data !== "object" || !("enquiry_reference" in data) ||
           typeof data.enquiry_reference !== "string" || !("history" in data) || !Array.isArray(data.history)) return null;
         return data as CustomerTurn;
+      }, async (message) => {
+        const { data, error } = await db.rpc("command_whatsapp_inbox_automation_allowed", {
+          _message_id: message.message_id, _recipient: message.from,
+        });
+        return !error && data === true;
       });
       if (result.state === "skipped") return;
       const record = {

@@ -38,6 +38,13 @@ import { toast } from "sonner";
 import { useEngagementAi } from "./use-engagement-ai";
 import { VirtualList } from "./admin-common";
 import { useDebounced } from "./use-debounced";
+import {
+  inboxTakenOver,
+  isVerifiedWhatsApp,
+  isWhatsApp,
+  whatsappThreads,
+} from "@/lib/whatsapp-inbox-model";
+import { WhatsAppChat } from "./whatsapp-chat";
 const inboxChannels = [
   "WhatsApp",
   "Email",
@@ -75,10 +82,12 @@ export function EngagementInbox({
   const { workspace } = useWorkspace();
   const can = (a: string) =>
     test || workspace?.permissions.some((p) => p.module === "inbox" && p.actions.includes(a));
-  const all = records.filter(
+  const inbox = records.filter(
     (r) => r.module === "inbox" && inboxChannels.includes(text(detailsOf(r)["channel"])),
   );
-  const initialConversation = all.find((r) => r.reference === q) ?? all[0];
+  const threads = whatsappThreads(inbox, records);
+  const all = threads.map((thread) => thread.head);
+  const initialConversation = inbox.find((r) => r.reference === q) ?? all[0];
   const [selected, setSelected] = useState(initialConversation?.id ?? "");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search);
@@ -94,32 +103,39 @@ export function EngagementInbox({
   const save = useServerFn(saveEngagement);
   const request = useServerFn(requestEngagementApproval);
   const check = useServerFn(checkCommunication);
-  const conversation = all.find((r) => r.id === selected);
+  const selectedThread = threads.find((thread) =>
+    thread.members.some((row) => row.id === selected),
+  );
+  const conversation = selectedThread?.head;
+  const chatAnchor = selectedThread?.members.find((row) => row.id === selected) ?? conversation;
+  const whatsapp = conversation ? isWhatsApp(conversation) : channel === "WhatsApp";
   const d = conversation ? detailsOf(conversation) : {};
   const ChannelIcon = channelIcons[text(d["channel"])] ?? Inbox;
   const customer = records.find(
     (r) => r.module === "customers" && r.customer_key === conversation?.customer_key,
   );
-  const rows = all
-    .filter((r) => {
-      const x = detailsOf(r);
-      return (
-        [r.title, x["latest_message"], r.company]
-          .join(" ")
-          .toLowerCase()
-          .includes(debouncedSearch.toLowerCase()) &&
-        (channel === "All channels" || x["channel"] === channel) &&
-        (filter === "All" ||
-          (filter === "Unread" && x["unread"] === true) ||
-          (filter === "Needs attention" && x["human_attention"] === true) ||
-          (filter === "Human" && x["human_takeover"] === true))
-      );
-    })
-    .sort((a, b) =>
-      text(detailsOf(b)["last_activity"], b.updated_at).localeCompare(
-        text(detailsOf(a)["last_activity"], a.updated_at),
-      ),
+  const rows = threads.filter((thread) => {
+    const r = thread.head;
+    const x = detailsOf(r);
+    const has = (field: string) => thread.members.some((row) => detailsOf(row)[field] === true);
+    return (
+      [
+        thread.name,
+        thread.phone,
+        r.title,
+        r.company,
+        ...thread.members.map((row) => detailsOf(row)["latest_message"]),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(debouncedSearch.toLowerCase()) &&
+      (channel === "All channels" || x["channel"] === channel) &&
+      (filter === "All" ||
+        (filter === "Unread" && has("unread")) ||
+        (filter === "Needs attention" && has("human_attention")) ||
+        (filter === "Human" && thread.members.some(inboxTakenOver)))
     );
+  });
   const mutate = async (patch: Record<string, unknown>) => {
     if (!conversation) return;
     if (test) {
@@ -211,7 +227,9 @@ export function EngagementInbox({
           );
         })}
       </div>
-      <div className="grid min-h-[680px] overflow-hidden rounded-md border lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_230px]">
+      <div
+        className={`grid min-h-[680px] overflow-hidden rounded-md border lg:grid-cols-[280px_minmax(0,1fr)] ${whatsapp ? "" : "xl:grid-cols-[280px_minmax(0,1fr)_230px]"}`}
+      >
         <aside className="border-b bg-muted/40 lg:border-r lg:border-b-0">
           <div className="space-y-3 border-b p-4">
             <label className="flex items-center gap-2">
@@ -242,13 +260,14 @@ export function EngagementInbox({
             <VirtualList
               items={rows}
               estimate={160}
-              render={(r) => {
+              render={(thread) => {
+                const r = thread.head;
                 const x = detailsOf(r);
                 return (
                   <Button
                     key={r.id}
                     variant="ghost"
-                    className={`h-auto w-full justify-start rounded-none border-b px-4 py-5 text-left ${selected === r.id ? "bg-accent" : ""}`}
+                    className={`h-auto w-full justify-start rounded-none border-b px-4 py-5 text-left ${selectedThread === thread ? "bg-accent" : ""}`}
                     onClick={() => {
                       setSelected(r.id);
                       setDraft(text(x["draft"], ""));
@@ -258,14 +277,23 @@ export function EngagementInbox({
                     <div className="min-w-0 w-full">
                       <div className="mb-2 flex items-center gap-2">
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs text-primary">
-                          {r.title
+                          {thread.name
                             .split(" ")
                             .map((w) => w[0])
                             .slice(0, 2)
                             .join("")}
                         </span>
-                        <span className="truncate text-xs font-semibold">{r.title}</span>
-                        {x["unread"] === true && (
+                        <div className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-semibold">
+                            {thread.name}
+                          </span>
+                          {isWhatsApp(r) && thread.phone && (
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {thread.phone}
+                            </span>
+                          )}
+                        </div>
+                        {thread.members.some((row) => detailsOf(row)["unread"] === true) && (
                           <span className="ml-auto size-2 rounded-full bg-primary" />
                         )}
                       </div>
@@ -304,7 +332,22 @@ export function EngagementInbox({
             )}
           </div>
         </aside>
-        {conversation && (channel === "All channels" || text(d["channel"]) === channel) ? (
+        {whatsapp &&
+        chatAnchor &&
+        selectedThread &&
+        (channel === "All channels" || text(d["channel"]) === channel) ? (
+          <WhatsAppChat
+            key={chatAnchor.id}
+            id={chatAnchor.id}
+            name={selectedThread.name}
+            phone={selectedThread.phone}
+            members={selectedThread.members}
+            connected={!test && isVerifiedWhatsApp(chatAnchor)}
+            canEdit={Boolean(can("edit"))}
+            canSend={Boolean(can("send"))}
+            onTakeover={onRefresh}
+          />
+        ) : conversation && (channel === "All channels" || text(d["channel"]) === channel) ? (
           <>
             <section className="flex min-w-0 flex-col" data-channel={text(d["channel"])}>
               <header className="chat-head flex flex-wrap items-center justify-between gap-3 border-b p-4">

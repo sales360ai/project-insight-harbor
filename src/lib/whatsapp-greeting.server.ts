@@ -48,18 +48,21 @@ export async function replyToStaffGreeting(
   now = Date.now(),
   findEnquiry?: FindEnquiry,
   claimCustomer?: (event: InboundEvent) => Promise<CustomerTurn | null>,
+  automationAllowed?: (event: InboundEvent) => Promise<boolean>,
 ) {
   const age = now - Number(event.timestamp) * 1000;
   const useRiya = Boolean(env["N8N_RIYA_PILOT_URL"] || env["N8N_RIYA_PILOT_KEY"]);
+  const connectionKey = env["WHATSAPP_API_KEY"];
   if (
     event.phone_number_id !== WHATSAPP_PHONE_NUMBER_ID ||
     !/^\+[1-9]\d{6,14}$/.test(event.from) || !event.text.trim() || event.text.length > 4000 ||
     /^(?:please +)?(?:stop|unsubscribe|opt[ -]?out)[.!\s]*$/i.test(event.text.trim()) ||
     /\b(?:stop (?:messaging|contacting|texting)|do not contact|don.t contact|unsubscribe)\b/i.test(event.text) ||
     !Number.isFinite(age) || age < -60_000 || age > 15 * 60_000 ||
-    !env["LOVABLE_API_KEY"] || !env["WHATSAPP_API_KEY"] ||
+    !env["LOVABLE_API_KEY"] || !connectionKey ||
     (useRiya && (!findEnquiry || !env["N8N_RIYA_PILOT_URL"] || !env["N8N_RIYA_PILOT_KEY"]))
   ) return { state: "skipped" } as const;
+  if (automationAllowed && !(await automationAllowed(event))) return { state: "skipped" } as const;
   const customerTurn = useRiya && claimCustomer ? await claimCustomer(event) : null;
   if (!customerTurn && (!/^\+91\d{10}$/.test(event.from) ||
     !/^(?:hi|hello|hey)[!.\s]*$/i.test(event.text.trim()) || !(await claim(event)))) {
@@ -71,7 +74,7 @@ export async function replyToStaffGreeting(
       method: "POST",
       headers: {
         Authorization: `Bearer ${env["LOVABLE_API_KEY"]}`,
-        "X-Connection-Api-Key": env["WHATSAPP_API_KEY"],
+        "X-Connection-Api-Key": connectionKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
@@ -93,6 +96,7 @@ export async function replyToStaffGreeting(
       reply = await riyaGreeting(event, env, turn, customerTurn ? "riya-customer-reply" : "riya-staff-pilot", fetcher);
     }
     if (reply === null) return { state: "rejected" as const, scope };
+    if (automationAllowed && !(await automationAllowed(event))) return { state: "rejected" as const, scope };
     const res = await send({
         messaging_product: "whatsapp", to: event.from.slice(1), type: "text",
         text: { body: reply },

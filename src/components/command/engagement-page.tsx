@@ -41,6 +41,7 @@ import { SalesForm, type SalesFormSeed } from "./sales-form";
 import { SalesDetail } from "./sales-detail";
 import { toast } from "sonner";
 import { useEngagementAi } from "./use-engagement-ai";
+import { inboxTakenOver, whatsappThreads } from "@/lib/whatsapp-inbox-model";
 export function EngagementPage({
   module,
   records,
@@ -111,6 +112,7 @@ export function EngagementPage({
     if (s.record) setSalesDetail(s.record);
     else setSales(s);
   };
+  const conversations = module === "inbox" ? whatsappThreads(base, current) : [];
   const counts = [
     {
       label:
@@ -119,25 +121,31 @@ export function EngagementPage({
           : module === "ai"
             ? "Distinct AI responsibilities"
             : "Total records",
-      value: base.length,
+      value: module === "inbox" ? conversations.length : base.length,
       icon: module === "inbox" ? MessagesSquare : FileText,
     },
     {
       label: module === "inbox" ? "Unread" : "Awaiting approval",
-      value: base.filter((r) =>
+      value:
         module === "inbox"
-          ? detailsOf(r)["unread"] === true
-          : r.approval_state === "Awaiting approval" || r.status === "Awaiting approval",
-      ).length,
+          ? conversations.filter(({ members }) =>
+              members.some((r) => detailsOf(r)["unread"] === true),
+            ).length
+          : base.filter(
+              (r) => r.approval_state === "Awaiting approval" || r.status === "Awaiting approval",
+            ).length,
       icon: ShieldCheck,
     },
     {
       label: module === "inbox" ? "Human attention" : "Approved, not executed",
-      value: base.filter((r) =>
+      value:
         module === "inbox"
-          ? detailsOf(r)["human_attention"] === true
-          : r.approval_state === "Approved" && r.execution_state === "Not started",
-      ).length,
+          ? conversations.filter(({ members }) =>
+              members.some((r) => detailsOf(r)["human_attention"] === true),
+            ).length
+          : base.filter(
+              (r) => r.approval_state === "Approved" && r.execution_state === "Not started",
+            ).length,
       icon: Sparkles,
     },
     {
@@ -149,7 +157,7 @@ export function EngagementPage({
             : "Provider-confirmed sends",
       value:
         module === "inbox"
-          ? base.filter((r) => detailsOf(r)["human_takeover"] === true).length
+          ? conversations.filter(({ members }) => members.some(inboxTakenOver)).length
           : module === "ai"
             ? base.filter((r) => r.status === "Paused").length
             : 0,
