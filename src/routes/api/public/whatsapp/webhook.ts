@@ -5,8 +5,8 @@ export const Route = createFileRoute("/api/public/whatsapp/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { handleWhatsAppWebhook, databaseStore } = await import("@/lib/whatsapp-inbound.server");
-        return handleWhatsAppWebhook(request, { secret: process.env["WHATSAPP_API_KEY"], store: await databaseStore() });
+        const { receiveWhatsAppWebhook, requestWaitUntil } = await import("@/lib/whatsapp-inbound.server");
+        return receiveWhatsAppWebhook(request, requestWaitUntil(request));
       },
     },
   },

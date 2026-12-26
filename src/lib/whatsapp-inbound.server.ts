@@ -13,7 +13,15 @@ export interface InboundStore {
   ingest(events: InboundEvent[]): Promise<IngestFailure | null>;
   replyToStaffGreeting?(event: InboundEvent): Promise<void>;
 }
-type Deps = { secret: string | undefined; store: InboundStore; sleep?: (ms: number) => Promise<void> };
+type WaitUntil = (task: Promise<void>) => void;
+type Deps = { secret: string | undefined; store: InboundStore; sleep?: (ms: number) => Promise<void>; waitUntil?: WaitUntil };
+
+export function requestWaitUntil(request: Request, context?: unknown): WaitUntil | undefined {
+  const workerRequest = request as Request & { waitUntil?: WaitUntil };
+  if (typeof workerRequest.waitUntil === "function") return workerRequest.waitUntil.bind(request);
+  const workerContext = context as { waitUntil?: WaitUntil } | undefined;
+  if (typeof workerContext?.waitUntil === "function") return workerContext.waitUntil.bind(workerContext);
+}
 
 const COLUMNS = "id,event,payload,processed_at,attempts";
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -72,7 +80,7 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
 }
 
 /** Verified receiver for the WhatsApp connector. Answers 200 once the delivery is stored; 5xx only when it could not be stored. */
-export async function handleWhatsAppWebhook(request: Request, { secret, store, sleep = pause }: Deps): Promise<Response> {
+export async function handleWhatsAppWebhook(request: Request, { secret, store, sleep = pause, waitUntil }: Deps): Promise<Response> {
   const started = Date.now();
   if (!secret) { log({ rejected: "not_configured" }); return new Response("Receiver not configured", { status: 500 }); }
   let payload: unknown;
@@ -88,15 +96,29 @@ export async function handleWhatsAppWebhook(request: Request, { secret, store, s
   let saved: { row: EventRow; duplicate: boolean };
   try { saved = await store.save(deliveryId, event, payload); } catch { log({ rejected: "storage_error" }); return new Response("Storage unavailable", { status: 503 }); }
   if (saved.duplicate && (saved.row.processed_at || saved.row.attempts >= MAX_ATTEMPTS)) { log({ duplicate: true }); return Response.json({ ok: true }); }
-  try { await processRow(store, saved.row, sleep); } catch { log({ kind: "processing_error" }); }
-  // Recovery: earlier deliveries that are due for another attempt, oldest due first, within a short time budget.
-  try {
-    for (const row of await store.pending(saved.row.id, 3)) {
-      if (Date.now() - started > 3000) break;
-      await processRow(store, row, sleep);
-    }
-  } catch { log({ kind: "recovery_error" }); }
+  const processDelivery = async () => {
+    try { await processRow(store, saved.row, sleep); } catch { log({ kind: "processing_error" }); }
+    // Recover earlier due deliveries only while there is time left in this invocation.
+    try {
+      for (const row of await store.pending(saved.row.id, 3)) {
+        if (Date.now() - started > 3000) break;
+        await processRow(store, row, sleep);
+      }
+    } catch { log({ kind: "recovery_error" }); }
+  };
+  if (waitUntil) {
+    waitUntil(processDelivery());
+    log({ kind: "delivery_acknowledged", background: true });
+  } else {
+    await processDelivery();
+  }
   return Response.json({ ok: true });
+}
+
+export async function receiveWhatsAppWebhook(request: Request, waitUntil?: WaitUntil) {
+  return handleWhatsAppWebhook(request, {
+    secret: process.env["WHATSAPP_API_KEY"], store: await databaseStore(), waitUntil,
+  });
 }
 
 /** Store backed by the private delivery log and the server-only Test intake function. */

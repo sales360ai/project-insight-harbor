@@ -47,6 +47,11 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (request.method === "POST" && new URL(request.url).pathname === "/api/public/whatsapp/webhook") {
+        const { receiveWhatsAppWebhook, requestWaitUntil } = await import("./lib/whatsapp-inbound.server");
+        // Preserve Worker lifetime hooks before the framework wraps the incoming Request.
+        return await receiveWhatsAppWebhook(request, requestWaitUntil(request, ctx));
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

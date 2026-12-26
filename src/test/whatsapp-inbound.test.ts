@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { classifyIngest, planDelivery, WHATSAPP_PHONE_NUMBER_ID, type InboundEvent, type IngestFailure } from "@/lib/whatsapp-inbound";
-import { handleWhatsAppWebhook, type EventRow, type InboundStore } from "@/lib/whatsapp-inbound.server";
+import { handleWhatsAppWebhook, requestWaitUntil, type EventRow, type InboundStore } from "@/lib/whatsapp-inbound.server";
 
 const SECRET = "fixture-secret";
 const wrap = (value: Record<string, unknown>, phone = WHATSAPP_PHONE_NUMBER_ID) => ({ object: "whatsapp_business_account", entry: [{ id: "1", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "910000000000", phone_number_id: phone }, ...value } }] }] });
@@ -38,11 +38,29 @@ function memory(failures: (IngestFailure | null)[] = []) {
     async ingest(events) { calls.push(events); return failures.shift() ?? null; },
   };
   const post = (req: Request) => handleWhatsAppWebhook(req, { secret: SECRET, store, sleep: async () => {} });
-  return { rows, calls, post, breakStorage: () => { failSave = true; } };
+  return { rows, calls, post, store, breakStorage: () => { failSave = true; } };
 }
 const transient: IngestFailure = { transient: true, category: "network" };
 
 describe("WhatsApp receiver", () => {
+  it("acknowledges after storing and keeps a slow reply alive with the Worker hook", async () => {
+    const m = memory();
+    const tasks: Promise<void>[] = [];
+    let completeReply!: () => void;
+    const reply = new Promise<void>((resolve) => { completeReply = resolve; });
+    m.store.replyToStaffGreeting = () => reply;
+    const request = Object.assign(signed(wrap(text())), { waitUntil: (task: Promise<void>) => { tasks.push(task); } });
+    const result = await handleWhatsAppWebhook(request, {
+      secret: SECRET, store: m.store, waitUntil: requestWaitUntil(request),
+    });
+    expect(result.status).toBe(200);
+    expect(m.rows[0]?.processed_at).toBeNull();
+    expect(tasks).toHaveLength(1);
+    completeReply();
+    await Promise.all(tasks);
+    expect(m.rows[0]).toMatchObject({ outcome: "ingested", attempts: 1 });
+  });
+
   it("rejects invalid, stale or unsigned callbacks without storing or ingesting anything", async () => {
     const m = memory();
     expect((await m.post(signed(wrap(text()), { secret: "wrong" }))).status).toBe(401);
