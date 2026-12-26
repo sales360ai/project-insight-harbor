@@ -4,11 +4,13 @@ const greeting = "Hi, thanks for contacting Sales360.ai. What would you like hel
 type Env = Record<string, string | undefined>;
 type Claim = (event: InboundEvent) => Promise<boolean>;
 type FindEnquiry = (event: InboundEvent) => Promise<string | null>;
+export type CustomerTurn = { enquiry_reference: string; history: Array<{ user?: string; assistant?: string }> };
 
 async function riyaGreeting(
   event: InboundEvent,
   env: Env,
-  findEnquiry: FindEnquiry,
+  turn: CustomerTurn,
+  conversationKey: string,
   fetcher: typeof fetch,
 ) {
   const target = env["N8N_RIYA_PILOT_URL"];
@@ -17,13 +19,16 @@ async function riyaGreeting(
   const url = new URL(target);
   if (url.origin !== "https://n8n-mw1q.srv1084415.hstgr.cloud" ||
       url.pathname !== "/webhook/sales360-riya-whatsapp-pilot" || url.username || url.password || url.search || url.hash) return null;
-  const reference = await findEnquiry(event);
-  if (!reference || !/^ENQ-[A-Z0-9-]{4,48}$/.test(reference)) return null;
+  if (!/^ENQ-[A-Z0-9-]{4,48}$/.test(turn.enquiry_reference)) return null;
+  const history = turn.history.slice(-6).flatMap(({ user, assistant }) => [
+    { role: "user", text: user, conversation_key: conversationKey },
+    { role: "assistant", text: assistant, conversation_key: conversationKey },
+  ]).filter(({ text }) => typeof text === "string" && text.length > 0);
   const response = await fetcher(url, {
     method: "POST",
     headers: { "X-Sales360-Riya-Key": key, "Content-Type": "application/json" },
     body: JSON.stringify({ environment: "Test", message_id: event.message_id,
-      conversation_key: "riya-staff-pilot", enquiry_reference: reference, text: event.text }),
+      conversation_key: conversationKey, enquiry_reference: turn.enquiry_reference, text: event.text, history }),
     signal: AbortSignal.timeout(18000),
     redirect: "error",
   });
@@ -42,18 +47,25 @@ export async function replyToStaffGreeting(
   fetcher: typeof fetch = fetch,
   now = Date.now(),
   findEnquiry?: FindEnquiry,
+  claimCustomer?: (event: InboundEvent) => Promise<CustomerTurn | null>,
 ) {
   const age = now - Number(event.timestamp) * 1000;
   const useRiya = Boolean(env["N8N_RIYA_PILOT_URL"] || env["N8N_RIYA_PILOT_KEY"]);
   if (
     event.phone_number_id !== WHATSAPP_PHONE_NUMBER_ID ||
-    !/^\+91\d{10}$/.test(event.from) ||
-    !/^(?:hi|hello|hey)[!.\s]*$/i.test(event.text.trim()) ||
+    !/^\+[1-9]\d{6,14}$/.test(event.from) || !event.text.trim() || event.text.length > 4000 ||
+    /^(?:please +)?(?:stop|unsubscribe|opt[ -]?out)[.!\s]*$/i.test(event.text.trim()) ||
+    /\b(?:stop (?:messaging|contacting|texting)|do not contact|don.t contact|unsubscribe)\b/i.test(event.text) ||
     !Number.isFinite(age) || age < -60_000 || age > 15 * 60_000 ||
     !env["LOVABLE_API_KEY"] || !env["WHATSAPP_API_KEY"] ||
     (useRiya && (!findEnquiry || !env["N8N_RIYA_PILOT_URL"] || !env["N8N_RIYA_PILOT_KEY"]))
   ) return { state: "skipped" } as const;
-  if (!(await claim(event))) return { state: "skipped" } as const;
+  const customerTurn = useRiya && claimCustomer ? await claimCustomer(event) : null;
+  if (!customerTurn && (!/^\+91\d{10}$/.test(event.from) ||
+    !/^(?:hi|hello|hey)[!.\s]*$/i.test(event.text.trim()) || !(await claim(event)))) {
+    return { state: "skipped" } as const;
+  }
+  const scope = customerTurn ? "customer" as const : "pilot" as const;
   const send = (body: object, timeout: number) =>
     fetcher("https://connector-gateway.lovable.dev/whatsapp/messages", {
       method: "POST",
@@ -75,20 +87,24 @@ export async function replyToStaffGreeting(
     // A receipt failure must not prevent the customer reply.
   }
   try {
-    const reply = useRiya && findEnquiry ? await riyaGreeting(event, env, findEnquiry, fetcher) : greeting;
-    if (reply === null) return { state: "rejected" as const };
+    let reply: string | null = greeting;
+    if (useRiya && findEnquiry) {
+      const turn = customerTurn ?? { enquiry_reference: await findEnquiry(event) ?? "", history: [] };
+      reply = await riyaGreeting(event, env, turn, customerTurn ? "riya-customer-reply" : "riya-staff-pilot", fetcher);
+    }
+    if (reply === null) return { state: "rejected" as const, scope };
     const res = await send({
         messaging_product: "whatsapp", to: event.from.slice(1), type: "text",
         text: { body: reply },
     }, 6000);
-    if (!res.ok) return { state: res.status >= 500 ? "unconfirmed" : "rejected" } as const;
+    if (!res.ok) return { state: res.status >= 500 ? "unconfirmed" : "rejected", scope } as const;
     const body = await res.json();
     const messageId = body?.messages?.[0]?.id;
     return typeof messageId === "string" && /^wamid\.[\w.+=/-]{4,490}$/.test(messageId)
-      ? { state: "accepted" as const, messageId }
-      : { state: "unconfirmed" as const };
+      ? { state: "accepted" as const, messageId, reply, scope }
+      : { state: "unconfirmed" as const, scope };
   } catch {
     // A timeout can occur after acceptance. Do not resend.
-    return { state: "unconfirmed" } as const;
+    return { state: "unconfirmed", scope } as const;
   }
 }

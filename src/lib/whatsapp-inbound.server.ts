@@ -1,5 +1,6 @@
 import { verifyWebhookRequest, WebhookError } from "@lovable.dev/webhooks-js";
 import type { Json } from "@/integrations/supabase/types";
+import type { CustomerTurn } from "./whatsapp-greeting.server";
 import { classifyIngest, INGEST_BATCH, MAX_ATTEMPTS, planDelivery, retryDelayMinutes, type InboundEvent, type IngestFailure } from "./whatsapp-inbound";
 
 export type EventRow = { id: string; event: string; payload: unknown; processed_at: string | null; attempts: number };
@@ -143,14 +144,24 @@ export async function databaseStore(): Promise<InboundStore> {
           .eq("details->>whatsapp_message_id", message.message_id)
           .eq("details->>phone", message.from).maybeSingle();
         return error ? null : data?.reference ?? null;
+      }, async (message) => {
+        const { data, error } = await db.rpc("command_claim_whatsapp_customer_reply", {
+          _message_id: message.message_id, _recipient: message.from,
+        });
+        if (error || !data || typeof data !== "object" || !("enquiry_reference" in data) ||
+          typeof data.enquiry_reference !== "string" || !("history" in data) || !Array.isArray(data.history)) return null;
+        return data as CustomerTurn;
       });
       if (result.state === "skipped") return;
-      await db.rpc("command_record_whatsapp_staff_greeting", {
+      const record = {
         _message_id: event.message_id,
         _state: result.state,
         _provider_id: result.state === "accepted" ? result.messageId : null,
-      });
-      log({ kind: "staff_greeting", state: result.state });
+      };
+      const saved = result.scope === "customer" ? await db.rpc("command_record_whatsapp_customer_reply", {
+        ...record, _reply_text: result.state === "accepted" ? result.reply : null,
+      }) : await db.rpc("command_record_whatsapp_staff_greeting", record);
+      log({ kind: "whatsapp_reply", state: result.state, scope: result.scope, saved: !saved.error && saved.data === true });
     },
   };
 }
