@@ -14,6 +14,10 @@ const verifiedSource = "AI Command Centre — WhatsApp Test";
 export const isWhatsApp = (row: CommandRecord) => detailsOf(row)["channel"] === "WhatsApp";
 export const isVerifiedWhatsApp = (row: CommandRecord) =>
   isWhatsApp(row) && !row.is_demo && row.source === verifiedSource && !!row.related_record_id;
+export const isLiveWhatsApp = (row: CommandRecord) =>
+  isVerifiedWhatsApp(row) && detailsOf(row)["whatsapp_provider_state"] === "Live";
+export const visibleInboxRecord = (row: CommandRecord, demo: boolean) =>
+  row.module === "inbox" && (demo || !isWhatsApp(row) || isLiveWhatsApp(row));
 export const inboxActivity = (row: CommandRecord) =>
   text(detailsOf(row)["last_activity"], row.updated_at);
 export const inboxTakenOver = (row: CommandRecord) => {
@@ -48,7 +52,7 @@ export function whatsappThreads(inbox: CommandRecord[], records: CommandRecord[]
     const lead = row.related_record_id ? byId.get(row.related_record_id) : undefined;
     const customer = row.customer_key ? customers.get(row.customer_key) : undefined;
     const phone = isWhatsApp(row)
-      ? text(lead ? detailsOf(lead)["phone"] : detailsOf(row)["phone"], "").trim()
+      ? text(detailsOf(row)["phone"], lead ? text(detailsOf(lead)["phone"], "") : "").trim()
       : "";
     const verifiedPhone = /^\+[1-9]\d{6,14}$/.test(phone) ? phone : "";
     const key =

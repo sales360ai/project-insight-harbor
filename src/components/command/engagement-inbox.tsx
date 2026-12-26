@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   MessageSquare,
   Mail,
@@ -42,6 +42,7 @@ import {
   inboxTakenOver,
   isVerifiedWhatsApp,
   isWhatsApp,
+  visibleInboxRecord,
   whatsappThreads,
 } from "@/lib/whatsapp-inbox-model";
 import { WhatsAppChat } from "./whatsapp-chat";
@@ -83,7 +84,7 @@ export function EngagementInbox({
   const can = (a: string) =>
     test || workspace?.permissions.some((p) => p.module === "inbox" && p.actions.includes(a));
   const inbox = records.filter(
-    (r) => r.module === "inbox" && inboxChannels.includes(text(detailsOf(r)["channel"])),
+    (r) => visibleInboxRecord(r, test) && inboxChannels.includes(text(detailsOf(r)["channel"])),
   );
   const threads = whatsappThreads(inbox, records);
   const all = threads.map((thread) => thread.head);
@@ -103,11 +104,22 @@ export function EngagementInbox({
   const save = useServerFn(saveEngagement);
   const request = useServerFn(requestEngagementApproval);
   const check = useServerFn(checkCommunication);
-  const selectedThread = threads.find((thread) =>
-    thread.members.some((row) => row.id === selected),
-  );
+  const inChannel = (row: CommandRecord) =>
+    channel === "All channels" || detailsOf(row)["channel"] === channel;
+  const selectedThread =
+    threads.find(
+      (thread) => inChannel(thread.head) && thread.members.some((row) => row.id === selected),
+    ) ??
+    threads.find(
+      (thread) => inChannel(thread.head) && q && thread.members.some((row) => row.reference === q),
+    ) ??
+    threads.find((thread) => inChannel(thread.head));
   const conversation = selectedThread?.head;
   const chatAnchor = selectedThread?.members.find((row) => row.id === selected) ?? conversation;
+  const anchorId = chatAnchor?.id;
+  useEffect(() => {
+    if (anchorId && anchorId !== selected) setSelected(anchorId);
+  }, [anchorId, selected]);
   const whatsapp = conversation ? isWhatsApp(conversation) : channel === "WhatsApp";
   const d = conversation ? detailsOf(conversation) : {};
   const ChannelIcon = channelIcons[text(d["channel"])] ?? Inbox;

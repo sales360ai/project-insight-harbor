@@ -1,6 +1,6 @@
 import { StaffBrief, StaffCallApproval } from "./staff-brief";
 import { ProviderTemplates } from "./template-message";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -41,7 +41,12 @@ import { SalesForm, type SalesFormSeed } from "./sales-form";
 import { SalesDetail } from "./sales-detail";
 import { toast } from "sonner";
 import { useEngagementAi } from "./use-engagement-ai";
-import { inboxTakenOver, whatsappThreads } from "@/lib/whatsapp-inbox-model";
+import {
+  inboxTakenOver,
+  isLiveWhatsApp,
+  visibleInboxRecord,
+  whatsappThreads,
+} from "@/lib/whatsapp-inbox-model";
 export function EngagementPage({
   module,
   records,
@@ -55,7 +60,7 @@ export function EngagementPage({
 }) {
   const { workspace } = useWorkspace();
   const [fresh, setFresh] = useState<CommandRecord[] | null>(null);
-  const current = fresh ?? records;
+  const current = !test && fresh ? fresh : records;
   const [search, setSearch] = useState(q);
   const [status, setStatus] = useState("All statuses");
   const [tab, setTab] = useState<string>(() => {
@@ -84,6 +89,36 @@ export function EngagementPage({
   const [readiness, setReadiness] = useState<Record<string, string>>({});
   const cache = useQueryClient();
   const refreshFn = useServerFn(getWorkspace);
+  const refreshRef = useRef(refreshFn);
+  refreshRef.current = refreshFn;
+  useEffect(() => {
+    if (module !== "inbox" || test) {
+      setFresh(null);
+      return;
+    }
+    let active = true;
+    let loading = false;
+    const refreshInbox = async () => {
+      if (document.hidden || loading) return;
+      loading = true;
+      try {
+        const workspace = await refreshRef.current();
+        if (active) setFresh(workspace.records);
+      } catch {
+        // Keep the last authenticated inbox during a temporary connection failure.
+      } finally {
+        loading = false;
+      }
+    };
+    void refreshInbox();
+    const timer = window.setInterval(() => void refreshInbox(), 8000);
+    document.addEventListener("visibilitychange", refreshInbox);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshInbox);
+    };
+  }, [module, test]);
   const refresh = async () => {
     await cache.invalidateQueries();
     if (!test) {
@@ -112,7 +147,13 @@ export function EngagementPage({
     if (s.record) setSalesDetail(s.record);
     else setSales(s);
   };
-  const conversations = module === "inbox" ? whatsappThreads(base, current) : [];
+  const conversations =
+    module === "inbox"
+      ? whatsappThreads(
+          base.filter((row) => visibleInboxRecord(row, test)),
+          current,
+        )
+      : [];
   const counts = [
     {
       label:
@@ -165,7 +206,11 @@ export function EngagementPage({
     },
   ];
   return (
-    <CommandShell records={current} test={test}>
+    <CommandShell
+      records={current}
+      test={test}
+      liveWhatsApp={module === "inbox" && !test && base.some(isLiveWhatsApp)}
+    >
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="mb-2 text-xs text-muted-foreground">
