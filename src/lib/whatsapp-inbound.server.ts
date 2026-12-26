@@ -136,6 +136,13 @@ export async function databaseStore(): Promise<InboundStore> {
           _message_id: message.message_id, _recipient: message.from,
         });
         return !error && data === true;
+      }, undefined, undefined, async (message) => {
+        const { data, error } = await supabaseAdmin.from("command_records").select("reference")
+          .eq("module", "leads").eq("environment", "Test").eq("is_demo", false)
+          .eq("source", "AI Command Centre — WhatsApp Test")
+          .eq("details->>whatsapp_message_id", message.message_id)
+          .eq("details->>phone", message.from).maybeSingle();
+        return error ? null : data?.reference ?? null;
       });
       if (result.state === "skipped") return;
       await db.rpc("command_record_whatsapp_staff_greeting", {
