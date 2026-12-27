@@ -20,6 +20,7 @@ import { VirtualList, Tabs } from "./admin-common";
 import { useWorkspace } from "./workspace";
 import { isAggregateViewer } from "@/lib/reporting-viewer-model";
 import { ReportingViewer } from "./reporting-viewer";
+import { ReportCharts } from "./report-charts";
 export function ReportsView({
   ...props
 }: {
@@ -51,10 +52,7 @@ function RecordReportsView({
   const scopedRecords = useMemo(() => summaryPopulation(records, test), [records, test]);
   const rows = useMemo(() => reportRows(scopedRecords, filters), [scopedRecords, filters]);
   const metrics = useMemo(() => buildMetrics(rows, stalledDays), [rows, stalledDays]);
-  const summary = useMemo(
-    () => salesHeadSummary(rows, stalledDays),
-    [rows, test, stalledDays],
-  );
+  const summary = useMemo(() => salesHeadSummary(rows, stalledDays), [rows, test, stalledDays]);
   const shown = dictionary ? metrics : metrics.filter((m) => m.category === category);
   const refreshed = rows
     .map((r) => r.updated_at)
@@ -212,6 +210,7 @@ function RecordReportsView({
               </Link>
             </Button>
           </div>
+          <ReportCharts records={rows} />
           <section className="panel mb-8 p-5" aria-labelledby="sales-head-summary">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 id="sales-head-summary" className="text-sm font-semibold">

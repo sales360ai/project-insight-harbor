@@ -136,6 +136,34 @@ export function ConfigurationView({
   const index = { Draft: 0, Reviewed: 2, Tested: 3, Approved: 4, Published: 4 }[state] ?? 0;
   return (
     <>
+      {module === "sales-rules" && (
+        <section className="panel mb-5 p-5" aria-labelledby="sales-rules-use">
+          <h2 className="text-sm font-semibold" id="sales-rules-use">
+            What these settings control
+          </h2>
+          <dl className="mt-3 grid gap-4 text-xs sm:grid-cols-3">
+            <div>
+              <dt className="font-semibold">Pipeline stages</dt>
+              <dd className="mt-1 text-muted-foreground">
+                Change how opportunities are grouped. Map existing opportunities when you rename or
+                remove a stage.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold">Contact frequency</dt>
+              <dd className="mt-1 text-muted-foreground">
+                Follow-up eligibility checks use the published contact limit.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold">Stalled opportunities</dt>
+              <dd className="mt-1 text-muted-foreground">
+                The Sales Head Summary uses this threshold to flag opportunities for review.
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
       <FlowSteps steps={steps} current={index} />
       {module === "settings" && (
         <Tabs

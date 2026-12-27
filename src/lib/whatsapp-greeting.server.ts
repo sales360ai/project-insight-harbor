@@ -4,7 +4,20 @@ const greeting = "Hi, thanks for contacting Sales360.ai. What would you like hel
 type Env = Record<string, string | undefined>;
 type Claim = (event: InboundEvent) => Promise<boolean>;
 type FindEnquiry = (event: InboundEvent) => Promise<string | null>;
+type HandoffKind = "call_now" | "consultation";
+type QueueHandoff = (event: InboundEvent, kind: HandoffKind) => Promise<boolean>;
 export type CustomerTurn = { enquiry_reference: string; history: Array<{ user?: string; assistant?: string }> };
+
+// Only an explicit request in the current message can create a staff action.
+export function requestedWhatsAppHandoff(message: string): HandoffKind | null {
+  const input = message.trim().replaceAll("’", "'");
+  if (/\b(?:don'?t|do not|not now|no need|cancel)\b/i.test(input)) return null;
+  if (/\b(?:call me|can (?:i|we) (?:talk|speak)|(?:want|need|would like) to (?:talk|speak))\b[^.!?\n]{0,60}\b(?:now|right away|immediately|asap)\b/i.test(input))
+    return "call_now";
+  if (/\b(?:please (?:book|schedule|arrange)|(?:can|could|would) (?:you|we|i) (?:book|schedule|arrange)|(?:want|need|would like) to (?:book|schedule|arrange))\s+(?:(?:a|an|the)\s+)?(?:consultation|appointment|meeting|call)\b/i.test(input))
+    return "consultation";
+  return null;
+}
 
 async function riyaGreeting(
   event: InboundEvent,
@@ -49,6 +62,7 @@ export async function replyToStaffGreeting(
   findEnquiry?: FindEnquiry,
   claimCustomer?: (event: InboundEvent) => Promise<CustomerTurn | null>,
   automationAllowed?: (event: InboundEvent) => Promise<boolean>,
+  queueHandoff?: QueueHandoff,
 ) {
   const age = now - Number(event.timestamp) * 1000;
   const useRiya = Boolean(env["N8N_RIYA_PILOT_URL"] || env["N8N_RIYA_PILOT_KEY"]);
@@ -91,7 +105,13 @@ export async function replyToStaffGreeting(
   }
   try {
     let reply: string | null = greeting;
-    if (useRiya && findEnquiry) {
+    const handoff = customerTurn ? requestedWhatsAppHandoff(event.text) : null;
+    const queued = handoff && queueHandoff && await queueHandoff(event, handoff).catch(() => false);
+    if (queued) {
+      reply = handoff === "call_now"
+        ? "I’ve passed your request to the team for an urgent callback. They’ll confirm when someone is available."
+        : "I’ve shared your consultation request with the team. They’ll confirm availability and the appointment time with you.";
+    } else if (useRiya && findEnquiry) {
       const turn = customerTurn ?? { enquiry_reference: await findEnquiry(event) ?? "", history: [] };
       reply = await riyaGreeting(event, env, turn, customerTurn ? "riya-customer-reply" : "riya-staff-pilot", fetcher);
     }

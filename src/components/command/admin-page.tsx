@@ -106,10 +106,7 @@ export function AdminPage({
           {["revenue", "reports"].includes(module) ? "Insights" : "Administration"} /{" "}
           {dictionary ? "Metric Dictionary" : moduleNames[module]}
         </p>
-        <h1 className="command-title">
-          {dictionary ? "Metric Dictionary" : moduleNames[module]}
-          
-        </h1>
+        <h1 className="command-title">{dictionary ? "Metric Dictionary" : moduleNames[module]}</h1>
       </div>
       {!allowed ? (
         <p className="border-y py-16 text-center text-sm text-muted-foreground">
@@ -174,7 +171,7 @@ export function AdminPage({
                           {r.record.amount
                             ? `${r.record.amount.toLocaleString("en-IN")} (record currency)`
                             : "Not recorded"}{" "}
-                         , Due: {r.record.due_at ?? "Not scheduled"}
+                          , Due: {r.record.due_at ?? "Not scheduled"}
                         </p>
                       </div>
                       <Button
@@ -215,7 +212,12 @@ export function AdminPage({
             />
           )}{" "}
           {module === "integrations" && (
-            <IntegrationsView test={test} configs={data?.config ?? []} onRefresh={refresh} />
+            <IntegrationsView
+              test={test}
+              configs={data?.config ?? []}
+              onRefresh={refresh}
+              records={records}
+            />
           )}{" "}
           {module === "import" && (
             <ImportView

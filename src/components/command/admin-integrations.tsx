@@ -7,14 +7,19 @@ import { Field, Tabs } from "./admin-common";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { saveConfiguration, type getAdminData } from "@/lib/admin.functions";
+import type { CommandRecord } from "@/lib/command-model";
+import { detailsOf } from "@/lib/sales-model";
+import { isLiveWhatsApp } from "@/lib/whatsapp-inbox-model";
 export function IntegrationsView({
   test,
   configs,
   onRefresh,
+  records,
 }: {
   test: boolean;
   configs: Awaited<ReturnType<typeof getAdminData>>["config"];
   onRefresh: () => void;
+  records: CommandRecord[];
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState("Connection");
@@ -22,6 +27,28 @@ export function IntegrationsView({
   const [reason, setReason] = useState("");
   const save = useServerFn(saveConfiguration);
   const item = integrationCatalog.find((i) => i[0] === selected);
+  const staff = test ? [] : records.filter((row) => !row.is_demo);
+  const evidence: Record<string, { records: CommandRecord[]; state: string; flow: string }> = {
+    whatsapp: {
+      records: staff.filter((row) => row.module === "inbox" && isLiveWhatsApp(row)),
+      state: "Live messages recorded",
+      flow: "Verified inbound messages and staff replies in Unified Inbox",
+    },
+    forms: {
+      records: staff.filter(
+        (row) => row.module === "leads" && /^Website — /.test(row.source ?? ""),
+      ),
+      state: "Website intake recorded",
+      flow: "Website enquiry capture and staff review",
+    },
+    n8n: {
+      records: staff.filter(
+        (row) => row.module === "leads" && detailsOf(row)["analysis_state"] === "completed",
+      ),
+      state: "Analysed enquiries recorded",
+      flow: "Enquiry qualification results. Check individual workflow runs in n8n.",
+    },
+  };
   const notify = () => toast.info("Integration not connected.");
   const persist = async () => {
     if (test) {
@@ -51,69 +78,91 @@ export function IntegrationsView({
         provider connection.
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {integrationCatalog.map(([id, name, purpose]) => (
-          <article key={id} className="panel p-5">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <Plug size={20} className="shrink-0 text-primary" />
-              <span className="status-badge">
-                {id === "sms" ? "Not Selected" : id === "supabase" ? "Connected" : "Not Connected"}
-              </span>
-            </div>
-            <h2 className="text-sm font-semibold">{name}</h2>
-            <p className="mt-2 min-h-8 text-xs text-muted-foreground">{purpose}</p>
-            <dl className="mt-5 space-y-2 text-xs">
-              <div className="flex justify-between gap-3">
-                <dt>Account / project</dt>
-                <dd>{id === "supabase" ? "AI Commend Centre" : "Not configured"}</dd>
+        {integrationCatalog.map(([id, name, purpose]) => {
+          const observed = evidence[id];
+          const hasEvidence = Boolean(observed?.records.length);
+          const last = observed?.records.reduce(
+            (latest, record) => (record.updated_at > latest ? record.updated_at : latest),
+            "",
+          );
+          return (
+            <article key={id} className="panel p-5">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <Plug size={20} className="shrink-0 text-primary" />
+                <span className="status-badge">
+                  {hasEvidence
+                    ? observed!.state
+                    : id === "sms"
+                      ? "Not Selected"
+                      : id === "supabase"
+                        ? "Connected"
+                        : "No provider check"}
+                </span>
               </div>
-              <div className="flex justify-between">
-                <dt>Owner / environment</dt>
-                <dd>Super Admin, Test</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Number / sender / mailbox</dt>
-                <dd className="mt-1">Not configured</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Permitted flow</dt>
-                <dd className="mt-1">
-                  {id === "supabase"
-                    ? "Permission-scoped application records"
-                    : "Awaiting approval"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Last successful check / sync</dt>
-                <dd className="mt-1">
-                  {id === "supabase" ? "Application records read successfully" : "Not available"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Latest error / required next action</dt>
-                <dd className="mt-1">
-                  {id === "supabase"
-                    ? "No reported read error, review backup policy"
-                    : id === "crm"
-                      ? "Optional, off by default"
-                      : id === "sms"
-                        ? "Select provider and implement connection"
-                        : "Integration not connected."}
-                </dd>
-              </div>
-            </dl>
-            <Button
-              variant="outline"
-              className="mt-5 w-full text-xs"
-              onClick={() => {
-                setSelected(id);
-                setTab("Connection");
-                setValues({});
-              }}
-            >
-              Connection details
-            </Button>
-          </article>
-        ))}
+              <h2 className="text-sm font-semibold">{name}</h2>
+              <p className="mt-2 min-h-8 text-xs text-muted-foreground">{purpose}</p>
+              <dl className="mt-5 space-y-2 text-xs">
+                <div className="flex justify-between gap-3">
+                  <dt>Account / project</dt>
+                  <dd>{id === "supabase" ? "AI Commend Centre" : "Not configured"}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt>Owner / environment</dt>
+                  <dd>Super Admin, Test</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Number / sender / mailbox</dt>
+                  <dd className="mt-1">Not configured</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Permitted flow</dt>
+                  <dd className="mt-1">
+                    {hasEvidence
+                      ? observed!.flow
+                      : id === "supabase"
+                        ? "Permission-scoped application records"
+                        : "Awaiting approval"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Last successful check / sync</dt>
+                  <dd className="mt-1">
+                    {hasEvidence && last
+                      ? `${observed!.records.length} scoped records · latest updated ${new Date(last).toLocaleString("en-IN")}`
+                      : id === "supabase"
+                        ? "Application records read successfully"
+                        : "Not available"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Latest error / required next action</dt>
+                  <dd className="mt-1">
+                    {hasEvidence
+                      ? "Open the linked operational records to verify the latest result."
+                      : id === "supabase"
+                        ? "No reported read error, review backup policy"
+                        : id === "crm"
+                          ? "Optional, off by default"
+                          : id === "sms"
+                            ? "Select provider and implement connection"
+                            : "Integration not connected."}
+                  </dd>
+                </div>
+              </dl>
+              <Button
+                variant="outline"
+                className="mt-5 w-full text-xs"
+                onClick={() => {
+                  setSelected(id);
+                  setTab("Connection");
+                  setValues({});
+                }}
+              >
+                Connection details
+              </Button>
+            </article>
+          );
+        })}
       </div>
       <Dialog
         open={!!selected}
