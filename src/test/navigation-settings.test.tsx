@@ -32,7 +32,13 @@ describe("Personal layout controls (mock save)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save my layout" }));
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith({
-        data: { order: ["tasks", "leads"], labels: { leads: "My enquiries" }, logo: "" },
+        data: {
+          order: ["tasks", "leads"],
+          labels: { leads: "My enquiries" },
+          logo: "",
+          photo: "",
+          title: "",
+        },
       }),
     );
     await waitFor(() => expect(close).toHaveBeenCalled());

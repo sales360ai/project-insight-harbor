@@ -53,3 +53,19 @@ describe("Personal navigation", () => {
     ).toBe(false);
   });
 });
+
+describe("personal profile look", () => {
+  it("keeps layouts saved before pictures existed and rejects non-image pictures", async () => {
+    const { navigationSchema } = await import("@/lib/navigation-model");
+    const old = navigationSchema.parse({ order: [], labels: {}, logo: "" });
+    expect(old.photo).toBe("");
+    expect(old.title).toBe("");
+    expect(
+      navigationSchema.safeParse({ ...old, photo: "https://example.com/a.png" }).success,
+    ).toBe(false);
+    expect(
+      navigationSchema.safeParse({ ...old, photo: "data:image/jpeg;base64,AAAA", title: "Sales Head" })
+        .success,
+    ).toBe(true);
+  });
+});

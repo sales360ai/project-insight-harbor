@@ -16,6 +16,15 @@ export const navigationSchema = z
         (v) => !v || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v),
         "Choose a PNG, JPEG or WebP logo.",
       ),
+    photo: z
+      .string()
+      .max(180000)
+      .refine(
+        (v) => !v || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v),
+        "Choose a PNG, JPEG or WebP photo.",
+      )
+      .default(""),
+    title: z.string().trim().max(60).default(""),
   })
   .refine((v) => new Set(v.order).size === v.order.length, "Page order contains duplicates.")
   .refine(
@@ -26,7 +35,13 @@ export const navigationSchema = z
     "Unknown page label.",
   );
 export type NavigationLayout = z.infer<typeof navigationSchema>;
-export const defaultNavigation: NavigationLayout = { order: [], labels: {}, logo: "" };
+export const defaultNavigation: NavigationLayout = {
+  order: [],
+  labels: {},
+  logo: "",
+  photo: "",
+  title: "",
+};
 export function movePage(order: string[], key: string, offset: number) {
   const next = [...order];
   const index = next.indexOf(key);

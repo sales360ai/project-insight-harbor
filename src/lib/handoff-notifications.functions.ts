@@ -105,7 +105,7 @@ export const verifyStaffCallbackCall = createServerFn({ method: "POST" })
     };
     const provider = (path: string, body?: object) => fetch(`https://api.elevenlabs.io/v1/convai/${path}`, {
       method: body ? "POST" : "GET",
-      body: body ? JSON.stringify(body) : undefined,
+      ...(body ? { body: JSON.stringify(body) } : {}),
       headers: { "xi-api-key": key, "Content-Type": "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(7500),
