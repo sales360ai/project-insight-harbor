@@ -6,13 +6,14 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useLocation,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { WorkspaceProvider } from "@/components/command/workspace";
+import { useWorkspace, WorkspaceProvider } from "@/components/command/workspace";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -123,7 +124,21 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <WorkspaceProvider><Outlet /><Toaster /></WorkspaceProvider>
+      <WorkspaceProvider><Outlet /><WorkspaceAdvisor /><Toaster /></WorkspaceProvider>
     </QueryClientProvider>
+  );
+}
+
+const SalesAdvisor = lazy(() => import("@/components/command/sales-advisor"));
+function WorkspaceAdvisor() {
+  const { user, workspace } = useWorkspace();
+  const path = useLocation({ select: (location) => location.pathname });
+  const inside = path.startsWith("/modules/") ||
+    ["/", "/dashboard", "/profile", "/outreach", "/social-media"].includes(path);
+  if (!inside || !user || !workspace || workspace.profile.id !== user.id) return null;
+  return (
+    <Suspense fallback={null}>
+      <SalesAdvisor key={user.id} staffName={workspace.profile.full_name}/>
+    </Suspense>
   );
 }
