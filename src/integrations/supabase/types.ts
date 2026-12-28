@@ -947,6 +947,29 @@ export type Database = {
         Args: { _intake_id: string; _lease_token: string }
         Returns: Json
       }
+      command_claim_whatsapp_customer_reply: {
+        Args: { _message_id: string; _recipient: string }
+        Returns: Json
+      }
+      command_claim_whatsapp_staff_alert_test: {
+        Args: { _task_reference: string }
+        Returns: Json
+      }
+      command_claim_whatsapp_staff_greeting: {
+        Args: { _message_id: string; _recipient: string }
+        Returns: boolean
+      }
+      command_claim_whatsapp_staff_message: {
+        Args: {
+          _body: string
+          _id: string
+          _marketing: boolean
+          _request: string
+          _staff: string
+          _template: boolean
+        }
+        Returns: string
+      }
       command_enquiry_knowledge_context: {
         Args: { _interest: string; _message: string }
         Returns: Json
@@ -964,6 +987,10 @@ export type Database = {
           _result?: Json
         }
         Returns: Json
+      }
+      command_finish_whatsapp_staff_message: {
+        Args: { _provider: string; _request: string; _state: string }
+        Returns: boolean
       }
       command_get_brevo_internal_report_job: {
         Args: Record<PropertyKey, never>
@@ -1036,6 +1063,15 @@ export type Database = {
         Args: { _channel: string; _demo: boolean }
         Returns: Json
       }
+      command_queue_whatsapp_sales_handoff_test: {
+        Args: {
+          _kind: string
+          _message_id: string
+          _preference: string
+          _requirement: string
+        }
+        Returns: Json
+      }
       command_quote_action: {
         Args: { _action: string; _id: string }
         Returns: string
@@ -1074,6 +1110,23 @@ export type Database = {
       command_record_elevenlabs_test_call: {
         Args: { _event: Json }
         Returns: Json
+      }
+      command_record_whatsapp_customer_reply: {
+        Args: {
+          _message_id: string
+          _provider_id: string
+          _reply_text: string
+          _state: string
+        }
+        Returns: boolean
+      }
+      command_record_whatsapp_staff_alert_test: {
+        Args: { _conversation_id: string; _task_reference: string }
+        Returns: Json
+      }
+      command_record_whatsapp_staff_greeting: {
+        Args: { _message_id: string; _provider_id: string; _state: string }
+        Returns: boolean
       }
       command_redact: { Args: { _value: Json }; Returns: Json }
       command_reporting_viewer_test: {
@@ -1202,6 +1255,15 @@ export type Database = {
       command_submit_dashboard_enquiry: {
         Args: { _actor: string; _event_id: string; _form?: Json; _input: Json }
         Returns: Json
+      }
+      command_whatsapp_inbox_automation_allowed: {
+        Args: { _message_id: string; _recipient: string }
+        Returns: boolean
+      }
+      command_whatsapp_inbox_info: { Args: { _ids: string[] }; Returns: Json }
+      command_whatsapp_inbox_takeover: {
+        Args: { _id: string; _paused: boolean; _staff: string }
+        Returns: boolean
       }
       staff_voice_pilot_allowed: { Args: { _email: string }; Returns: boolean }
       staff_voice_pilot_test: {
