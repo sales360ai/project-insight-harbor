@@ -20,6 +20,7 @@ import { Route as StaffVoicePilotRouteImport } from './routes/staff-voice-pilot'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as ModulesModuleRouteImport } from './routes/modules/$module'
+import { Route as ApiPublicStaffCallbackDecisionRouteImport } from './routes/api/public/staff-callback-decision'
 import { Route as ApiPublicStaffVoiceRouteImport } from './routes/api/public/staff-voice'
 import { Route as ModulesReportsDictionaryRouteImport } from './routes/modules/reports_.dictionary'
 import { Route as ApiPublicElevenlabsStaffCallRouteImport } from './routes/api/public/elevenlabs/staff-call'
@@ -79,6 +80,12 @@ const ModulesModuleRoute = ModulesModuleRouteImport.update({
   path: '/modules/$module',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStaffCallbackDecisionRoute =
+  ApiPublicStaffCallbackDecisionRouteImport.update({
+    id: '/api/public/staff-callback-decision',
+    path: '/api/public/staff-callback-decision',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicStaffVoiceRoute = ApiPublicStaffVoiceRouteImport.update({
   id: '/api/public/staff-voice',
   path: '/api/public/staff-voice',
@@ -114,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
+  '/api/public/staff-callback-decision': typeof ApiPublicStaffCallbackDecisionRoute
   '/api/public/staff-voice': typeof ApiPublicStaffVoiceRoute
   '/modules/reports/dictionary': typeof ModulesReportsDictionaryRoute
   '/api/public/elevenlabs/staff-call': typeof ApiPublicElevenlabsStaffCallRoute
@@ -130,6 +138,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
+  '/api/public/staff-callback-decision': typeof ApiPublicStaffCallbackDecisionRoute
   '/api/public/staff-voice': typeof ApiPublicStaffVoiceRoute
   '/modules/reports/dictionary': typeof ModulesReportsDictionaryRoute
   '/api/public/elevenlabs/staff-call': typeof ApiPublicElevenlabsStaffCallRoute
@@ -148,6 +157,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/modules/$module': typeof ModulesModuleRoute
+  '/api/public/staff-callback-decision': typeof ApiPublicStaffCallbackDecisionRoute
   '/api/public/staff-voice': typeof ApiPublicStaffVoiceRoute
   '/modules/reports_/dictionary': typeof ModulesReportsDictionaryRoute
   '/api/public/elevenlabs/staff-call': typeof ApiPublicElevenlabsStaffCallRoute
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/profile'
     | '/modules/$module'
+    | '/api/public/staff-callback-decision'
     | '/api/public/staff-voice'
     | '/modules/reports/dictionary'
     | '/api/public/elevenlabs/staff-call'
@@ -182,6 +193,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/profile'
     | '/modules/$module'
+    | '/api/public/staff-callback-decision'
     | '/api/public/staff-voice'
     | '/modules/reports/dictionary'
     | '/api/public/elevenlabs/staff-call'
@@ -199,6 +211,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/profile'
     | '/modules/$module'
+    | '/api/public/staff-callback-decision'
     | '/api/public/staff-voice'
     | '/modules/reports_/dictionary'
     | '/api/public/elevenlabs/staff-call'
@@ -215,6 +228,7 @@ export interface RootRouteChildren {
   SocialMediaRoute: typeof SocialMediaRoute
   StaffVoicePilotRoute: typeof StaffVoicePilotRoute
   ModulesModuleRoute: typeof ModulesModuleRoute
+  ApiPublicStaffCallbackDecisionRoute: typeof ApiPublicStaffCallbackDecisionRoute
   ApiPublicStaffVoiceRoute: typeof ApiPublicStaffVoiceRoute
   ModulesReportsDictionaryRoute: typeof ModulesReportsDictionaryRoute
   ApiPublicElevenlabsStaffCallRoute: typeof ApiPublicElevenlabsStaffCallRoute
@@ -300,6 +314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ModulesModuleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/staff-callback-decision': {
+      id: '/api/public/staff-callback-decision'
+      path: '/api/public/staff-callback-decision'
+      fullPath: '/api/public/staff-callback-decision'
+      preLoaderRoute: typeof ApiPublicStaffCallbackDecisionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/staff-voice': {
       id: '/api/public/staff-voice'
       path: '/api/public/staff-voice'
@@ -354,6 +375,7 @@ const rootRouteChildren: RootRouteChildren = {
   SocialMediaRoute: SocialMediaRoute,
   StaffVoicePilotRoute: StaffVoicePilotRoute,
   ModulesModuleRoute: ModulesModuleRoute,
+  ApiPublicStaffCallbackDecisionRoute: ApiPublicStaffCallbackDecisionRoute,
   ApiPublicStaffVoiceRoute: ApiPublicStaffVoiceRoute,
   ModulesReportsDictionaryRoute: ModulesReportsDictionaryRoute,
   ApiPublicElevenlabsStaffCallRoute: ApiPublicElevenlabsStaffCallRoute,

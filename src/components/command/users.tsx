@@ -11,7 +11,7 @@ import { roles, moduleNames } from "@/lib/command-model";
 import { UserPlus, ShieldCheck, Check, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Tabs } from "./admin-common";
-import { handoffAssignment } from "@/lib/handoff-notifications.functions";
+import { checkHandoffVoiceRoutes, handoffAssignment } from "@/lib/handoff-notifications.functions";
 
 function HandoffAssignment({
   profiles,
@@ -26,6 +26,8 @@ function HandoffAssignment({
   const [staff, setStaff] = useState<string>();
   const [phone, setPhone] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const checkVoice = useServerFn(checkHandoffVoiceRoutes);
+  const voice = useQuery({ queryKey: ["handoff-voice-routes"], queryFn: () => checkVoice(), enabled: false, retry: false });
   return (
     <form
       className="panel my-5 max-w-2xl space-y-4 p-5"
@@ -90,6 +92,17 @@ function HandoffAssignment({
       <Button type="submit" disabled={saving || current.isPending}>
         Save assignment
       </Button>
+      <Button type="button" variant="outline" className="ml-2" disabled={voice.isFetching}
+        onClick={() => void voice.refetch()}>
+        {voice.isFetching ? "Checking phone routes…" : "Check outbound phone routes"}
+      </Button>
+      {voice.data && (
+        <div role="status" className="space-y-1 text-sm">
+          <p>Internal Sales Advisor · {voice.data.advisor ?? "Outbound unavailable"}</p>
+          <p>Meera · {voice.data.meera ?? "Outbound unavailable"}</p>
+        </div>
+      )}
+      {voice.error && <p role="alert" className="text-sm text-destructive">{voice.error.message}</p>}
     </form>
   );
 }

@@ -56,3 +56,28 @@ export const listStaffHandoffs = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not load WhatsApp handoffs.");
     return data;
   });
+
+export const checkHandoffVoiceRoutes = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: admin } = await context.supabase.rpc("command_is_admin");
+    if (!admin || context.claims["aal"] !== "aal2")
+      throw new Error("Admin two-step verification is required.");
+    const key = process.env["ELEVENLABS_STAFF_ALERT_API_KEY"];
+    if (!key) throw new Error("The ElevenLabs callback credential is unavailable.");
+    const response = await fetch(
+      "https://api.elevenlabs.io/v1/convai/v2/phone-numbers?provider=sip_trunk&supports_outbound=true",
+      { headers: { "xi-api-key": key }, redirect: "error", signal: AbortSignal.timeout(5000) },
+    );
+    if (!response.ok) throw new Error(`ElevenLabs rejected the phone route check (${response.status}).`);
+    const parsed = z.object({
+      phone_numbers: z.array(z.object({
+        phone_number: z.string(),
+        phone_number_id: z.string().regex(/^phnum_[a-z0-9]+$/),
+      })),
+    }).safeParse(await response.json());
+    if (!parsed.success) throw new Error("ElevenLabs returned an unexpected phone route list.");
+    const number = (digits: string) => parsed.data.phone_numbers
+      .find((row) => row.phone_number.replace(/\D/g, "") === digits)?.phone_number_id ?? null;
+    return { advisor: number("918064278700"), meera: number("918064276425") };
+  });

@@ -83,8 +83,17 @@ Deno.serve(createElevenLabsTestHook({
       number: '+918064276425',
       hasPhoneSummary: hasSupportPhoneSummary,
     },
-    persistSummary: async (event: unknown, isLiveInbound: boolean, transcript: string | null) => {
+    persistSummary: async (event: { direction?: string; conversation_id: string }, isLiveInbound: boolean, transcript: string | null) => {
       const saved = await recordCall('command_record_elevenlabs_support_test_event', event);
+      if (event.direction === 'Outbound') {
+        const completion = await fetch(`${baseUrl}/rest/v1/rpc/command_complete_whatsapp_meera_callback`, {
+          method: 'POST', headers: serviceHeaders('application/json'),
+          body: JSON.stringify({ _call: saved.id, _conversation: event.conversation_id }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!completion.ok) throw new Error('Callback outcome could not be checked');
+        await completion.body?.cancel();
+      }
       if (!isLiveInbound) return;
       const result = await fetch(`${baseUrl}/rest/v1/rpc/command_store_live_call_transcript`, {
         method: 'POST', headers: serviceHeaders('application/json'),
