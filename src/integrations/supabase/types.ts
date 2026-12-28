@@ -302,6 +302,25 @@ export type Database = {
         }
         Relationships: []
       }
+      command_nav_preferences: {
+        Row: {
+          layout: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          layout?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          layout?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       command_outreach_broadcast_test_results: {
         Row: {
           batch_id: string
