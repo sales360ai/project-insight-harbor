@@ -88,14 +88,15 @@ export async function staffCallbackDecision(
   } catch {
     return respond("invalid", 400);
   }
-  if (!body || typeof body.conversation_id !== "string" ||
-      !/^conv_[a-zA-Z0-9_-]{5,120}$/.test(body.conversation_id) ||
-      (body.decision !== "staff_takes_over" && body.decision !== "delegate_to_meera")) {
+  const conversationId = body?.["conversation_id"];
+  const decision = body?.["decision"];
+  if (typeof conversationId !== "string" || !/^conv_[a-zA-Z0-9_-]{5,120}$/.test(conversationId) ||
+      (decision !== "staff_takes_over" && decision !== "delegate_to_meera")) {
     return respond("invalid", 400);
   }
   const ready = Boolean(apiKey && meeraNumber && /^phnum_[a-z0-9]+$/.test(meeraNumber));
   const { data, error } = await rpc("command_decide_whatsapp_staff_callback", {
-    _token: token, _conversation: body.conversation_id, _decision: body.decision, _meera_ready: ready,
+    _token: token, _conversation: conversationId, _decision: decision, _meera_ready: ready,
   });
   if (error || !data || typeof data !== "object" || !("state" in data) || typeof data.state !== "string") {
     return respond("unavailable", 503);
