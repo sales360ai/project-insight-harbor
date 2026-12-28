@@ -129,6 +129,7 @@ export function createElevenLabsTestHook({ enabled, secret, agentId, persist, su
   const supportEnabled = support && safeId.test(support.agentId ?? '') && support.agentId !== agentId
     && safeId.test(support.branchId ?? '');
   const mainPhone = support?.mainPhone;
+  const callbackPhone = support?.callbackPhone;
   const mainPhoneEnabled = supportEnabled && mainPhone?.enabled === true
     && safeId.test(mainPhone.branchId ?? '') && mainPhone.branchId !== support.branchId
     && /^[1-9][0-9]{7,14}$/.test(phoneDigits(mainPhone.number));
@@ -151,16 +152,21 @@ export function createElevenLabsTestHook({ enabled, secret, agentId, persist, su
     const isSupport = supportEnabled && data?.agent_id === support.agentId;
     const isSupportTest = isSupport && data.branch_id === support.branchId;
     const isSupportMain = isSupport && mainPhoneEnabled && data.branch_id === mainPhone.branchId;
-    const isSupportAudio = (isSupportTest || isSupportMain) && payload.type === 'post_call_audio';
+    const isSupportCallback = isSupport && mainPhoneEnabled &&
+      safeId.test(callbackPhone?.branchId ?? '') && data.branch_id === callbackPhone.branchId;
+    const isSupportAudio = (isSupportTest || isSupportMain || isSupportCallback) && payload.type === 'post_call_audio';
     const phoneCall = data?.metadata?.phone_call;
     const isSupportPhonePilot = support?.allowInboundPhoneTest === true && phoneCall?.direction === 'inbound';
     const isMainPhoneCall = isSupportMain && phoneDirection(phoneCall?.direction) !== null
       && phoneDigits(phoneCall.agent_number) === phoneDigits(mainPhone.number);
+    const isCallbackPhoneCall = isSupportCallback && phoneCall?.direction === 'outbound'
+      && phoneDigits(phoneCall.agent_number) === phoneDigits(mainPhone.number);
+    const isCallbackFailure = isSupportCallback && payload.type === 'call_initiation_failure';
     const isSupportSummary = payload?.type === 'post_call_transcription'
-      && ((isSupportTest && (phoneCall == null || isSupportPhonePilot)) || isMainPhoneCall);
+      && ((isSupportTest && (phoneCall == null || isSupportPhonePilot)) || isMainPhoneCall || isCallbackPhoneCall);
     const isAdvisor = data?.agent_id === agentId && supportedEvents.has(payload.type);
     if (!isSupportAudio && raw.length > maxSummaryBytes) return response(413, 'Webhook body rejected.');
-    if (!isSupportAudio && !isSupportSummary && !isAdvisor) return response(200, 'Ignored.');
+    if (!isSupportAudio && !isSupportSummary && !isAdvisor && !isCallbackFailure) return response(200, 'Ignored.');
     if (typeof data.conversation_id !== 'string' || !safeId.test(data.conversation_id)) return response(400, 'Invalid conversation ID.');
 
     if (isSupportAudio) {
@@ -169,7 +175,7 @@ export function createElevenLabsTestHook({ enabled, secret, agentId, persist, su
       catch { return response(400, 'Invalid recording.'); }
       try {
         // Audio does not contain the phone number. Confirm the signed summary before storing it.
-        if (isSupportMain && !await waitForPhoneSummary(mainPhone, data.agent_id, data.conversation_id)) {
+        if ((isSupportMain || isSupportCallback) && !await waitForPhoneSummary(mainPhone, data.agent_id, data.conversation_id)) {
           return response(503, 'Awaiting the verified phone summary.');
         }
         await support.persistAudio(data.agent_id, data.conversation_id, recording);
@@ -180,10 +186,13 @@ export function createElevenLabsTestHook({ enabled, secret, agentId, persist, su
 
     try {
       const event = buildCallEvent(payload);
-      if (isSupportSummary) {
+      if (isCallbackFailure) {
+        await callbackPhone.persistFailure(event.conversation_id);
+      } else if (isSupportSummary) {
         const isLiveInbound = isMainPhoneCall && event.direction === 'Inbound';
         await support.persistSummary(
           event, isLiveInbound, isLiveInbound ? customerSpeechTranscript(data.transcript) : null,
+          isCallbackPhoneCall,
         );
       } else await persist(event);
     }

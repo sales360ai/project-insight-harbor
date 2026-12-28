@@ -83,7 +83,18 @@ Deno.serve(createElevenLabsTestHook({
       number: '+918064276425',
       hasPhoneSummary: hasSupportPhoneSummary,
     },
-    persistSummary: async (event: { direction?: string; conversation_id: string }, isLiveInbound: boolean, transcript: string | null) => {
+    callbackPhone: {
+      branchId: 'agtbrch_3601mayncwjxevz92m274smhkmrm',
+      persistFailure: async (conversation: string) => {
+        const result = await fetch(`${baseUrl}/rest/v1/rpc/command_fail_whatsapp_meera_callback`, {
+          method: 'POST', headers: serviceHeaders('application/json'),
+          body: JSON.stringify({ _conversation: conversation }), signal: AbortSignal.timeout(10000),
+        });
+        if (!result.ok || await result.json() !== true)
+          throw new Error('Awaiting the matched outbound callback');
+      },
+    },
+    persistSummary: async (event: { direction?: string; conversation_id: string }, isLiveInbound: boolean, transcript: string | null, isCallback: boolean) => {
       const saved = await recordCall('command_record_elevenlabs_support_test_event', event);
       if (event.direction === 'Outbound') {
         const completion = await fetch(`${baseUrl}/rest/v1/rpc/command_complete_whatsapp_meera_callback`, {
@@ -91,8 +102,8 @@ Deno.serve(createElevenLabsTestHook({
           body: JSON.stringify({ _call: saved.id, _conversation: event.conversation_id }),
           signal: AbortSignal.timeout(10000),
         });
-        if (!completion.ok) throw new Error('Callback outcome could not be checked');
-        await completion.body?.cancel();
+        if (!completion.ok || (await completion.json() !== true && isCallback))
+          throw new Error('Callback outcome could not be matched');
       }
       if (!isLiveInbound) return;
       const result = await fetch(`${baseUrl}/rest/v1/rpc/command_store_live_call_transcript`, {

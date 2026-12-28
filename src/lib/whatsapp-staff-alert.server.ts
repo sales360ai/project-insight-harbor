@@ -1,10 +1,13 @@
 type Rpc = (name: string, args: object) => PromiseLike<{ data: unknown; error: unknown }>;
 const INTERNAL_ADVISOR = "agent_0001mad3z25aeapvmenk9xvkv4em";
 const MEERA = "agent_6101m86x65nqfrbbgqta2dkb94hh";
+const ADVISOR_CALLBACK_BRANCH = "agtbrch_4801mayndy7vem0vtm6pq89s4q5k";
+const MEERA_CALLBACK_BRANCH = "agtbrch_3601mayncwjxevz92m274smhkmrm";
 
 async function requestSipCall(
   apiKey: string,
   agent: string,
+  branch: string,
   caller: unknown,
   recipient: unknown,
   variables: Record<string, unknown>,
@@ -20,7 +23,7 @@ async function requestSipCall(
       signal: AbortSignal.timeout(5000),
       body: JSON.stringify({
         agent_id: agent, agent_phone_number_id: caller, to_number: recipient, async: true,
-        conversation_initiation_client_data: { dynamic_variables: variables },
+        conversation_initiation_client_data: { branch_id: branch, dynamic_variables: variables },
       }),
     });
     const result = response.ok ? await response.json() : null;
@@ -53,7 +56,7 @@ export async function requestUrgentStaffCall(
       "agent_phone_number_id" in data && "to_number" in data && "lead_reference" in data &&
       "decision_token" in data && typeof data.decision_token === "string" &&
       /^[a-f0-9]{64}$/.test(data.decision_token)) {
-    conversationId = await requestSipCall(apiKey, INTERNAL_ADVISOR, data.agent_phone_number_id, data.to_number, {
+    conversationId = await requestSipCall(apiKey, INTERNAL_ADVISOR, ADVISOR_CALLBACK_BRANCH, data.agent_phone_number_id, data.to_number, {
       call_purpose: "urgent_staff_callback",
       lead_reference: data.lead_reference,
       requirement: "requirement" in data ? data.requirement ?? "" : "",
@@ -103,7 +106,7 @@ export async function staffCallbackDecision(
   }
   if (data.state !== "meera_claimed") return respond(data.state, data.state === "denied" ? 403 : 200);
   if (!apiKey || !("task_reference" in data) || !("to_number" in data)) return respond("unavailable", 503);
-  const conversation = await requestSipCall(apiKey, MEERA, meeraNumber, data.to_number, {
+  const conversation = await requestSipCall(apiKey, MEERA, MEERA_CALLBACK_BRANCH, meeraNumber, data.to_number, {
     call_purpose: "customer_requested_callback",
     lead_reference: "lead_reference" in data ? data.lead_reference : "",
     requirement: "requirement" in data ? data.requirement ?? "" : "",

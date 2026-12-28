@@ -5,7 +5,7 @@ type Env = Record<string, string | undefined>;
 type Claim = (event: InboundEvent) => Promise<boolean>;
 type FindEnquiry = (event: InboundEvent) => Promise<string | null>;
 type HandoffKind = "call_now" | "consultation";
-type QueueHandoff = (event: InboundEvent, kind: HandoffKind) => Promise<boolean>;
+type QueueHandoff = (event: InboundEvent, kind: HandoffKind, requirement: string) => Promise<boolean>;
 export type CustomerTurn = { enquiry_reference: string; history: Array<{ user?: string; assistant?: string }> };
 
 // Only an explicit request in the current message can create a staff action.
@@ -17,6 +17,19 @@ export function requestedWhatsAppHandoff(message: string): HandoffKind | null {
   if (/\b(?:please (?:book|schedule|arrange)|(?:can|could|would) (?:you|we|i) (?:book|schedule|arrange)|(?:want|need|would like) to (?:book|schedule|arrange))\s+(?:(?:a|an|the)\s+)?(?:consultation|appointment|meeting|call)\b/i.test(input))
     return "consultation";
   return null;
+}
+
+function handoffRequirement(event: InboundEvent, turn: CustomerTurn) {
+  const clean = (text: string) => text.trim().replace(/\s+/g, " ")
+    .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
+    .replace(/\+?\b\d[\d ()-]{8,16}\d\b/g, "[phone]");
+  const prior = turn.history.flatMap(({ user }) => {
+    if (typeof user !== "string" || user.trim() === event.text.trim() ||
+        requestedWhatsAppHandoff(user) || !/\s/.test(user.trim()) ||
+        /\b(?:password|passcode|otp|pin|api key)\b/i.test(user)) return [];
+    return [clean(user).slice(0, 170)];
+  }).slice(-2);
+  return [...prior, clean(event.text).slice(0, 140)].join(" / ").slice(-350);
 }
 
 async function riyaGreeting(
@@ -106,7 +119,8 @@ export async function replyToStaffGreeting(
   try {
     let reply: string | null = greeting;
     const handoff = customerTurn ? requestedWhatsAppHandoff(event.text) : null;
-    const queued = handoff && queueHandoff && await queueHandoff(event, handoff).catch(() => false);
+    const queued = handoff && customerTurn && queueHandoff &&
+      await queueHandoff(event, handoff, handoffRequirement(event, customerTurn)).catch(() => false);
     if (queued) {
       reply = handoff === "call_now"
         ? "I’ve passed your request to the team for an urgent callback. They’ll confirm when someone is available."

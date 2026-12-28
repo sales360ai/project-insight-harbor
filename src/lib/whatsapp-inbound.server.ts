@@ -181,10 +181,10 @@ export async function databaseStore(): Promise<InboundStore> {
           _message_id: message.message_id, _recipient: message.from,
         });
         return !error && data === true;
-      }, async (message, kind) => {
+      }, async (message, kind, requirement) => {
         const { data, error } = await db.rpc("command_queue_whatsapp_sales_handoff_test", {
           _message_id: message.message_id, _kind: kind,
-          _requirement: message.text.trim().slice(0, 350), _preference: null,
+          _requirement: requirement, _preference: null,
         });
         const queued = !error && data !== null && typeof data === "object" && "state" in data &&
           (data.state === "queued" || data.state === "already_queued");
