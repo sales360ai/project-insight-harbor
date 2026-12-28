@@ -25,6 +25,7 @@ import {
   checkCommunication,
   knowledgeFileLink,
   callRecordingLink,
+  readCallTranscript,
 } from "@/lib/engagement.functions";
 import { getRecordHistory, getStaffHistory } from "@/lib/command.functions";
 import { useWorkspace } from "./workspace";
@@ -59,6 +60,8 @@ export function EngagementDetail({
   const [notice, setNotice] = useState("");
   const request = useServerFn(requestEngagementApproval);
   const recordingLink = useServerFn(callRecordingLink);
+  const transcriptFn = useServerFn(readCallTranscript);
+  const [transcript, setTranscript] = useState<{ id: string; text: string; loading?: boolean }>();
   const [recording, setRecording] = useState<{
     state: "idle" | "loading" | "ready" | "error";
     url: string;
@@ -549,8 +552,40 @@ export function EngagementDetail({
               <>
                 <h3 className="text-sm font-semibold">Transcript</h3>
                 <p className="whitespace-pre-wrap text-xs leading-6">
-                  {text(d["transcript"], "Transcript unavailable.")}
+                  {transcript?.id === record.id
+                    ? transcript.text
+                    : text(d["transcript"], "Full transcript has not been loaded.")}
                 </p>
+                {!test &&
+                  record.source === "ElevenLabs" &&
+                  !record.is_demo &&
+                  d["provider_event_type"] === "post_call_transcription" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="my-2"
+                      disabled={transcript?.id === record.id && transcript.loading === true}
+                      onClick={() => {
+                        const id = record.id;
+                        setTranscript({ id, text: "Loading transcript…", loading: true });
+                        void transcriptFn({ data: { id } }).then(
+                          (result) =>
+                            setTranscript({
+                              id,
+                              text:
+                                result.transcript ?? "No transcript has been saved for this call.",
+                            }),
+                          () =>
+                            setTranscript({
+                              id,
+                              text: "The transcript could not be loaded. Try again.",
+                            }),
+                        );
+                      }}
+                    >
+                      Load transcript
+                    </Button>
+                  )}
                 <section className="ai-summary rounded-md p-4">
                   <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold text-primary">
                     <Sparkles size={14} />

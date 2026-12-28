@@ -176,8 +176,25 @@ export const checkCommunication = createServerFn({ method: "POST" })
       _action: "send",
     });
     if (!can || !view) throw new Error("You do not have permission to send.");
-    const {data:health}=await context.supabase.from("command_config").select("payload").eq("module","health").eq("state","Published").order("updated_at",{ascending:false}).limit(1).maybeSingle();
-    if(health?.payload&&typeof health.payload==="object"&&!Array.isArray(health.payload)&&health.payload["paused"]===true)return {ready:false,error:"Future outreach paused — review before resuming.",outcomes:[]};
+    const { data: health } = await context.supabase
+      .from("command_config")
+      .select("payload")
+      .eq("module", "health")
+      .eq("state", "Published")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (
+      health?.payload &&
+      typeof health.payload === "object" &&
+      !Array.isArray(health.payload) &&
+      health.payload["paused"] === true
+    )
+      return {
+        ready: false,
+        error: "Future outreach paused — review before resuming.",
+        outcomes: [],
+      };
     const all = await context.supabase
       .from("command_records")
       .select("*")
@@ -196,8 +213,18 @@ export const checkCommunication = createServerFn({ method: "POST" })
           text(d["pipeline_stage"], ""),
           text(d["customer_source"], ""),
         );
-    const {data:config}=await context.supabase.from("command_config").select("payload").eq("module","sales-rules").eq("state","Published").order("updated_at",{ascending:false}).limit(1).maybeSingle();
-    const rules=config?.payload&&typeof config.payload==="object"&&!Array.isArray(config.payload)?config.payload:{};
+    const { data: config } = await context.supabase
+      .from("command_config")
+      .select("payload")
+      .eq("module", "sales-rules")
+      .eq("state", "Published")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const rules =
+      config?.payload && typeof config.payload === "object" && !Array.isArray(config.payload)
+        ? config.payload
+        : {};
     const outcomes = customers.map((c) => ({
       reference: c.reference,
       ...eligibility(
@@ -206,7 +233,7 @@ export const checkCommunication = createServerFn({ method: "POST" })
         channel,
         Date.now(),
         r.module === "inbox" || text(d["purpose"]).includes("Qualified"),
-        {maxContacts:Number(rules["frequency_limit"]??3)},
+        { maxContacts: Number(rules["frequency_limit"] ?? 3) },
       ),
       ...personalize(text(d["content"] ?? d["draft"], ""), {
         name: c.title,
@@ -253,6 +280,72 @@ export const knowledgeFileLink = createServerFn({ method: "POST" })
     return { url: result.data.signedUrl };
   });
 const recordingUnavailable = "This recording is not available right now.";
+export const readCallTranscript = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value) => z.object({ id: z.string().uuid() }).parse(value))
+  .handler(async ({ context, data }) => {
+    const { supabase } = context;
+    const [{ data: can }, { data: record }] = await Promise.all([
+      supabase.rpc("command_can", { _module: "calls", _action: "view" }),
+      supabase
+        .from("command_records")
+        .select("id,details,status")
+        .eq("id", data.id)
+        .eq("module", "calls")
+        .eq("source", "ElevenLabs")
+        .eq("is_demo", false)
+        .maybeSingle(),
+    ]);
+    if (!can || !record) throw new Error("You do not have permission to view this call.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+      name: string,
+      args: { _id: string },
+    ) => PromiseLike<{ data: string | null; error: unknown }>;
+    const result = await rpc("command_read_live_call_transcript", { _id: record.id });
+    if (result.error) throw new Error("Could not load the protected transcript.");
+    if (result.data) return { transcript: result.data };
+    const info = record.details;
+    if (!info || typeof info !== "object" || Array.isArray(info)) return { transcript: null };
+    const reference = info["provider_reference"];
+    const key = process.env["ELEVENLABS_API_KEY"];
+    if (
+      !key ||
+      record.status !== "Recorded" ||
+      info["direction"] !== "Inbound" ||
+      info["voice_agent_role"] !== "Customer Support" ||
+      typeof reference !== "string" ||
+      !/^conv_[A-Za-z0-9_-]{5,120}$/.test(reference)
+    ) {
+      return { transcript: null };
+    }
+    const response = await fetch(`https://api.elevenlabs.io/v1/convai/conversations/${reference}`, {
+      headers: { "xi-api-key": key },
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error("ElevenLabs could not return this protected transcript.");
+    const call = await response.json();
+    if (
+      call?.conversation_id !== reference ||
+      call?.agent_id !== "agent_6101m86x65nqfrbbgqta2dkb94hh" ||
+      !Array.isArray(call.transcript)
+    )
+      return { transcript: null };
+    const lines: string[] = [];
+    let length = 0;
+    for (const turn of call.transcript) {
+      if ((turn?.role !== "user" && turn?.role !== "agent") || typeof turn.message !== "string")
+        continue;
+      const spoken = turn.message.trim().slice(0, 12000);
+      if (!spoken) continue;
+      const line = `${turn.role === "user" ? "Caller" : "Meera"}: ${spoken}`;
+      if (length + line.length + 2 > 120000) break;
+      lines.push(line);
+      length += line.length + 2;
+    }
+    return { transcript: lines.join("\n\n") || null };
+  });
 export const callRecordingLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) => z.object({ id: z.string().uuid() }).parse(v))
