@@ -13,7 +13,7 @@ export function requestedWhatsAppHandoff(message: string): HandoffKind | null {
   const input = message.trim().replace(/[‘’]/g, "'")
     .replace(/\b(i|we)\s+d(?=\s+like\s+to\b)/gi, "$1'd");
   if (/\b(?:don'?t|do not|not now|no need|cancel)\b/i.test(input)) return null;
-  if (/\b(?:call me|(?:can|could) (?:i|we) (?:talk|speak)|(?:want|need|would like|i'd like|we'd like) to (?:talk|speak))\b[^.!?\n]{0,60}\b(?:now|right away|immediately|asap)\b/i.test(input))
+  if (/\b(?:call me|(?:can|could) (?:i|we) (?:talk|speak)|(?:want|need|would like|i'd like|we'd like) to (?:talk|speak|discuss (?:this|it)))\b[^.!?\n]{0,60}\b(?:now|right away|immediately|asap)\b/i.test(input))
     return "call_now";
   if (/\b(?:please (?:book|schedule|arrange)|(?:can|could|would) (?:you|we|i) (?:book|schedule|arrange)|(?:want|need|would like|i'd like|we'd like) to (?:book|schedule|arrange))\s+(?:(?:a|an|the)\s+)?(?:consultation|appointment|meeting|call)\b/i.test(input))
     return "consultation";
@@ -124,8 +124,10 @@ export async function replyToStaffGreeting(
       await queueHandoff(event, handoff, handoffRequirement(event, customerTurn)).catch(() => false);
     if (queued) {
       reply = handoff === "call_now"
-        ? "I’ve passed your request to the team for an urgent callback. They’ll confirm when someone is available."
-        : "I’ve shared your consultation request with the team. They’ll confirm availability and the appointment time with you.";
+        ? "I’ve passed your callback request to our team as a priority."
+        : "I’ve shared your consultation request with our team. The appointment time is pending confirmation.";
+    } else if (handoff) {
+      reply = "I couldn’t confirm that your request reached the team. You can reach us here: https://sales360-revenue-orbit-live.vercel.app/contact";
     } else if (useRiya && findEnquiry) {
       const turn = customerTurn ?? { enquiry_reference: await findEnquiry(event) ?? "", history: [] };
       reply = await riyaGreeting(event, env, turn, customerTurn ? "riya-customer-reply" : "riya-staff-pilot", fetcher);

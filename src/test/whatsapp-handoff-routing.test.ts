@@ -15,6 +15,7 @@ describe("explicit WhatsApp handoff", () => {
     ["I'd like to speak with someone now. Please call me", "call_now"],
     ["I’d like to speak to someone now. Please call me.", "call_now"],
     ["Could I speak with the team right away?", "call_now"],
+    ["I’d like to discuss this right away.", "call_now"],
     ["Can we schedule a consultation next Tuesday?", "consultation"],
     ["Please book an appointment for next week.", "consultation"],
     ["I’d like to schedule a consultation next week.", "consultation"],
@@ -62,7 +63,7 @@ describe("explicit WhatsApp handoff", () => {
     expect(queue).toHaveBeenCalledWith(event, "call_now", event.text);
     expect(result).toMatchObject({
       state: "accepted",
-      reply: expect.stringContaining("passed your request to the team for an urgent callback"),
+      reply: "I’ve passed your callback request to our team as a priority.",
     });
     expect(send.mock.calls.map(([url]) => url)).toEqual([
       "https://connector-gateway.lovable.dev/whatsapp/messages",
