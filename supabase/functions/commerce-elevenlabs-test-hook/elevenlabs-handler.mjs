@@ -82,6 +82,22 @@ export function customerSpeechTranscript(turns) {
   return utterances.join('\n\n') || null;
 }
 
+export function callbackFollowUpSignal(turns) {
+  if (!Array.isArray(turns)) return 'review';
+  let requested = false;
+  for (const turn of turns) {
+    if (turn?.role !== 'user' || typeof turn.message !== 'string') continue;
+    const speech = turn.message.toLowerCase().replace(/[’‘]/g, "'");
+    if (/\b(?:do not|don't|never|no need to|stop)\s+(?:send|contact|call|message|text|e-?mail|whatsapp|follow up)\b|\b(?:remove me|unsubscribe me|no follow[- ]?up)\b/.test(speech)) {
+      return 'do_not_contact';
+    }
+    if (/^\s*(?:(?:yes[,.]?\s+)?please\s+)?(?:send me (?:the |some )?(?:details|information|a summary|an update) (?:on|via|over) whatsapp|(?:message|text|follow up with) me on whatsapp)[.!]?\s*$/.test(speech)) {
+      requested = true;
+    }
+  }
+  return requested ? 'whatsapp_requested' : 'review';
+}
+
 function buildCallEvent(payload) {
   const data = payload.data;
   const completed = payload.type === 'post_call_transcription';
@@ -191,8 +207,9 @@ export function createElevenLabsTestHook({ enabled, secret, agentId, persist, su
       } else if (isSupportSummary) {
         const isLiveInbound = isMainPhoneCall && event.direction === 'Inbound';
         await support.persistSummary(
-          event, isLiveInbound, isLiveInbound ? customerSpeechTranscript(data.transcript) : null,
-          isCallbackPhoneCall,
+          event, isLiveInbound,
+          isLiveInbound || isCallbackPhoneCall ? customerSpeechTranscript(data.transcript) : null,
+          isCallbackPhoneCall, isCallbackPhoneCall ? callbackFollowUpSignal(data.transcript) : 'review',
         );
       } else await persist(event);
     }

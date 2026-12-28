@@ -94,15 +94,24 @@ Deno.serve(createElevenLabsTestHook({
           throw new Error('Awaiting the matched outbound callback');
       },
     },
-    persistSummary: async (event: { direction?: string; conversation_id: string }, isLiveInbound: boolean, transcript: string | null, isCallback: boolean) => {
+    persistSummary: async (
+      event: { direction?: string; conversation_id: string },
+      isLiveInbound: boolean,
+      transcript: string | null,
+      isCallback: boolean,
+      followUpSignal: string,
+    ) => {
       const saved = await recordCall('command_record_elevenlabs_support_test_event', event);
-      if (event.direction === 'Outbound') {
-        const completion = await fetch(`${baseUrl}/rest/v1/rpc/command_complete_whatsapp_meera_callback`, {
+      if (isCallback) {
+        const completion = await fetch(`${baseUrl}/rest/v1/rpc/command_record_whatsapp_callback_outcome`, {
           method: 'POST', headers: serviceHeaders('application/json'),
-          body: JSON.stringify({ _call: saved.id, _conversation: event.conversation_id }),
+          body: JSON.stringify({
+            _call: saved.id, _conversation: event.conversation_id,
+            _transcript: transcript, _follow_up_signal: followUpSignal,
+          }),
           signal: AbortSignal.timeout(10000),
         });
-        if (!completion.ok || (await completion.json() !== true && isCallback))
+        if (!completion.ok || await completion.json() !== true)
           throw new Error('Callback outcome could not be matched');
       }
       if (!isLiveInbound) return;
