@@ -1,6 +1,7 @@
 import { verifyWebhookRequest, WebhookError } from "@lovable.dev/webhooks-js";
 import type { Json } from "@/integrations/supabase/types";
 import type { CustomerTurn } from "./whatsapp-greeting.server";
+import { requestUrgentStaffCall } from "./whatsapp-staff-alert.server";
 import { classifyIngest, INGEST_BATCH, MAX_ATTEMPTS, planDelivery, retryDelayMinutes, type InboundEvent, type IngestFailure } from "./whatsapp-inbound";
 
 export type EventRow = { id: string; event: string; payload: unknown; processed_at: string | null; attempts: number };
@@ -152,6 +153,7 @@ export async function databaseStore(): Promise<InboundStore> {
       } catch { return { transient: true, category: "network" }; }
     },
     async replyToStaffGreeting(event) {
+      let urgentTask: string | undefined;
       const db = supabaseAdmin as unknown as {
         rpc: (name: string, args: object) => PromiseLike<{ data: unknown; error: unknown }>;
       };
@@ -184,8 +186,12 @@ export async function databaseStore(): Promise<InboundStore> {
           _message_id: message.message_id, _kind: kind,
           _requirement: message.text.trim().slice(0, 350), _preference: null,
         });
-        return !error && data !== null && typeof data === "object" && "state" in data &&
+        const queued = !error && data !== null && typeof data === "object" && "state" in data &&
           (data.state === "queued" || data.state === "already_queued");
+        if (queued && kind === "call_now" && "task_reference" in data && typeof data.task_reference === "string") {
+          urgentTask = data.task_reference;
+        }
+        return queued;
       });
       if (result.state === "skipped") return;
       const record = {
@@ -197,6 +203,10 @@ export async function databaseStore(): Promise<InboundStore> {
         ...record, _reply_text: result.state === "accepted" ? result.reply : null,
       }) : await db.rpc("command_record_whatsapp_staff_greeting", record);
       log({ kind: "whatsapp_reply", state: result.state, scope: result.scope, saved: !saved.error && saved.data === true });
+      if (urgentTask) {
+        const state = await requestUrgentStaffCall(urgentTask, process.env["ELEVENLABS_STAFF_ALERT_API_KEY"], db.rpc.bind(db));
+        log({ kind: "urgent_staff_call", state });
+      }
     },
   };
 }
