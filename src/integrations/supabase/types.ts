@@ -1010,6 +1010,10 @@ export type Database = {
         Args: { _enquiry_id: string }
         Returns: Json
       }
+      command_fail_whatsapp_meera_callback: {
+        Args: { _conversation: string }
+        Returns: boolean
+      }
       command_finish_enquiry_analysis: {
         Args: {
           _failure_code?: string
@@ -1146,6 +1150,15 @@ export type Database = {
       command_record_elevenlabs_test_call: {
         Args: { _event: Json }
         Returns: Json
+      }
+      command_record_whatsapp_callback_outcome: {
+        Args: {
+          _call: string
+          _conversation: string
+          _follow_up_signal: string
+          _transcript: string
+        }
+        Returns: boolean
       }
       command_record_whatsapp_customer_reply: {
         Args: {
