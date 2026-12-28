@@ -1,8 +1,10 @@
 type Rpc = (name: string, args: object) => PromiseLike<{ data: unknown; error: unknown }>;
-const INTERNAL_ADVISOR = "agent_0001mad3z25aeapvmenk9xvkv4em";
+export const INTERNAL_ADVISOR = "agent_0001mad3z25aeapvmenk9xvkv4em";
 const MEERA = "agent_6101m86x65nqfrbbgqta2dkb94hh";
-const ADVISOR_CALLBACK_BRANCH = "agtbrch_4801mayndy7vem0vtm6pq89s4q5k";
+export const ADVISOR_CALLBACK_BRANCH = "agtbrch_4801mayndy7vem0vtm6pq89s4q5k";
 const MEERA_CALLBACK_BRANCH = "agtbrch_3601mayncwjxevz92m274smhkmrm";
+export const ADVISOR_OUTBOUND_LINE = "phnum_1101makrextjf3kax9s01gt6k817";
+const MEERA_OUTBOUND_LINE = "phnum_2701m9w9mcjxfmavvbgaxk0787vn";
 
 async function requestSipCall(
   apiKey: string,
@@ -53,7 +55,8 @@ export async function requestUrgentStaffCall(
 
   let conversationId: string | null = null;
   if ("agent_id" in data && data.agent_id === INTERNAL_ADVISOR &&
-      "agent_phone_number_id" in data && "to_number" in data && "lead_reference" in data &&
+      "agent_phone_number_id" in data && data.agent_phone_number_id === ADVISOR_OUTBOUND_LINE &&
+      "to_number" in data && "lead_reference" in data &&
       "decision_token" in data && typeof data.decision_token === "string" &&
       /^[a-f0-9]{64}$/.test(data.decision_token)) {
     conversationId = await requestSipCall(apiKey, INTERNAL_ADVISOR, ADVISOR_CALLBACK_BRANCH, data.agent_phone_number_id, data.to_number, {
@@ -97,7 +100,7 @@ export async function staffCallbackDecision(
       (decision !== "staff_takes_over" && decision !== "delegate_to_meera")) {
     return respond("invalid", 400);
   }
-  const ready = Boolean(apiKey && meeraNumber && /^phnum_[a-z0-9]+$/.test(meeraNumber));
+  const ready = Boolean(apiKey && meeraNumber === MEERA_OUTBOUND_LINE);
   const { data, error } = await rpc("command_decide_whatsapp_staff_callback", {
     _token: token, _conversation: conversationId, _decision: decision, _meera_ready: ready,
   });
@@ -105,7 +108,7 @@ export async function staffCallbackDecision(
     return respond("unavailable", 503);
   }
   if (data.state !== "meera_claimed") return respond(data.state, data.state === "denied" ? 403 : 200);
-  if (!apiKey || !("task_reference" in data) || !("to_number" in data)) return respond("unavailable", 503);
+  if (!ready || !apiKey || !("task_reference" in data) || !("to_number" in data)) return respond("unavailable", 503);
   const conversation = await requestSipCall(apiKey, MEERA, MEERA_CALLBACK_BRANCH, meeraNumber, data.to_number, {
     call_purpose: "customer_requested_callback",
     lead_reference: "lead_reference" in data ? data.lead_reference : "",

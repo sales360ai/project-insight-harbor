@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { replyToStaffGreeting, requestedWhatsAppHandoff } from "@/lib/whatsapp-greeting.server";
 import { WHATSAPP_PHONE_NUMBER_ID, type InboundEvent } from "@/lib/whatsapp-inbound";
+import {
+  ADVISOR_CALLBACK_BRANCH,
+  ADVISOR_OUTBOUND_LINE,
+  INTERNAL_ADVISOR,
+  requestUrgentStaffCall,
+} from "@/lib/whatsapp-staff-alert.server";
 
 describe("explicit WhatsApp handoff", () => {
   it.each([
@@ -62,5 +68,36 @@ describe("explicit WhatsApp handoff", () => {
       "https://connector-gateway.lovable.dev/whatsapp/messages",
       "https://connector-gateway.lovable.dev/whatsapp/messages",
     ]);
+  });
+});
+
+describe("urgent staff call caller ID", () => {
+  it.each([
+    [ADVISOR_OUTBOUND_LINE, "requested"],
+    ["phnum_2701m9w9mcjxfmavvbgaxk0787vn", "unconfirmed"],
+  ])("dispatches only through the Advisor’s own line", async (phoneId, expected) => {
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({
+        data: {
+          state: "claimed", agent_id: INTERNAL_ADVISOR, agent_phone_number_id: phoneId,
+          to_number: "+919000000000", lead_reference: "ENQ-FIXTURE", decision_token: "0".repeat(64),
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: true, error: null });
+    const send = vi.fn<typeof fetch>().mockImplementation(async () =>
+      Response.json({ success: true, conversation_id: "conv_fixture" }),
+    );
+    expect(await requestUrgentStaffCall("TSK-FIXTURE", "fixture", rpc, send)).toBe(expected);
+    if (expected === "unconfirmed") {
+      expect(send).not.toHaveBeenCalled();
+      return;
+    }
+    expect(send).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toMatchObject({
+      agent_id: INTERNAL_ADVISOR,
+      agent_phone_number_id: ADVISOR_OUTBOUND_LINE,
+      conversation_initiation_client_data: { branch_id: ADVISOR_CALLBACK_BRANCH },
+    });
   });
 });

@@ -111,6 +111,8 @@ export const verifyStaffCallbackCall = createServerFn({ method: "POST" })
       signal: AbortSignal.timeout(7500),
     });
     if (data === "call") {
+      const { INTERNAL_ADVISOR, ADVISOR_OUTBOUND_LINE, ADVISOR_CALLBACK_BRANCH } =
+        await import("./whatsapp-staff-alert.server");
       const claim = await test("claim");
       if (claim?.state !== "claimed") return { message: claim?.state === "already_attempted"
         ? "The single test attempt is already recorded. Check its result."
@@ -119,11 +121,11 @@ export const verifyStaffCallbackCall = createServerFn({ method: "POST" })
       let conversation: string | null = null;
       try {
         const result = await provider("sip-trunk/outbound-call", {
-          agent_id: "agent_0001mad3z25aeapvmenk9xvkv4em",
-          agent_phone_number_id: "phnum_2701m9w9mcjxfmavvbgaxk0787vn",
+          agent_id: INTERNAL_ADVISOR,
+          agent_phone_number_id: ADVISOR_OUTBOUND_LINE,
           to_number: claim.phone,
           async: true,
-          conversation_initiation_client_data: { dynamic_variables: {
+          conversation_initiation_client_data: { branch_id: ADVISOR_CALLBACK_BRANCH, dynamic_variables: {
             call_purpose: "urgent_staff_callback",
             lead_reference: "TEST-STAF-CALL",
             requirement: "This is the approved staff routing check. No customer needs a callback.",
