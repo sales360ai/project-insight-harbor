@@ -989,6 +989,19 @@ export type Database = {
         }
         Returns: string
       }
+      command_complete_whatsapp_meera_callback: {
+        Args: { _call: string; _conversation: string }
+        Returns: boolean
+      }
+      command_decide_whatsapp_staff_callback: {
+        Args: {
+          _conversation: string
+          _decision: string
+          _meera_ready: boolean
+          _token: string
+        }
+        Returns: Json
+      }
       command_enquiry_knowledge_context: {
         Args: { _interest: string; _message: string }
         Returns: Json
@@ -1099,6 +1112,10 @@ export type Database = {
         Args: { _payment_simulated?: boolean; _quote_id: string }
         Returns: Json
       }
+      command_read_live_call_transcript: {
+        Args: { _id: string }
+        Returns: string
+      }
       command_record_brevo_internal: {
         Args: {
           _accepted: boolean
@@ -1137,6 +1154,10 @@ export type Database = {
           _reply_text: string
           _state: string
         }
+        Returns: boolean
+      }
+      command_record_whatsapp_meera_callback: {
+        Args: { _conversation: string; _task_reference: string }
         Returns: boolean
       }
       command_record_whatsapp_staff_alert_test: {
@@ -1257,6 +1278,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      command_staff_callback_route_test: {
+        Args: { _conversation?: string; _operation: string; _status?: number }
+        Returns: Json
+      }
       command_staff_change: {
         Args: {
           _action: string
@@ -1271,8 +1296,16 @@ export type Database = {
         Args: { _campaign_id: string; _customer_ids?: string[] }
         Returns: Json
       }
+      command_store_live_call_transcript: {
+        Args: { _id: string; _transcript: string }
+        Returns: boolean
+      }
       command_submit_dashboard_enquiry: {
         Args: { _actor: string; _event_id: string; _form?: Json; _input: Json }
+        Returns: Json
+      }
+      command_whatsapp_handoff_assignment: {
+        Args: { _phone?: string; _staff?: string }
         Returns: Json
       }
       command_whatsapp_inbox_automation_allowed: {
