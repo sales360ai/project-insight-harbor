@@ -180,10 +180,12 @@ export function createElevenLabsTestHook({ enabled, secret, agentId, persist, su
 
     try {
       const event = buildCallEvent(payload);
-      if (isSupportSummary) await support.persistSummary(
-        event, isMainPhoneCall && event.direction === 'Inbound' ? customerSpeechTranscript(data.transcript) : null,
-      );
-      else await persist(event);
+      if (isSupportSummary) {
+        const isLiveInbound = isMainPhoneCall && event.direction === 'Inbound';
+        await support.persistSummary(
+          event, isLiveInbound, isLiveInbound ? customerSpeechTranscript(data.transcript) : null,
+        );
+      } else await persist(event);
     }
     catch { return response(503, 'Call result could not be saved.'); }
     return response(200, 'OK');

@@ -83,9 +83,9 @@ Deno.serve(createElevenLabsTestHook({
       number: '+918064276425',
       hasPhoneSummary: hasSupportPhoneSummary,
     },
-    persistSummary: async (event: unknown, transcript: string | null) => {
+    persistSummary: async (event: unknown, isLiveInbound: boolean, transcript: string | null) => {
       const saved = await recordCall('command_record_elevenlabs_support_test_event', event);
-      if (!transcript) return;
+      if (!isLiveInbound) return;
       const result = await fetch(`${baseUrl}/rest/v1/rpc/command_store_live_call_transcript`, {
         method: 'POST', headers: serviceHeaders('application/json'),
         body: JSON.stringify({ _id: saved.id, _transcript: transcript }),
