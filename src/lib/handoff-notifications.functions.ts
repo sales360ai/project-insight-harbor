@@ -81,3 +81,78 @@ export const checkHandoffVoiceRoutes = createServerFn({ method: "POST" })
       .find((row) => row.phone_number.replace(/\D/g, "") === digits)?.phone_number_id ?? null;
     return { advisor: number("918064278700"), meera: number("918064276425") };
   });
+
+export const verifyStaffCallbackCall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value) => z.enum(["call", "status"]).parse(value))
+  .handler(async ({ context, data }) => {
+    const { data: admin } = await context.supabase.rpc("command_is_admin");
+    if (!admin || context.claims["aal"] !== "aal2")
+      throw new Error("Admin two-step verification is required.");
+    const key = process.env["ELEVENLABS_STAFF_ALERT_API_KEY"];
+    if (!key) throw new Error("The ElevenLabs callback credential is unavailable.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as
+      (name: string, args: object) => PromiseLike<{ data: unknown; error: unknown }>;
+    const test = async (operation: string, fields: object = {}) => {
+      const result = await rpc("command_staff_callback_route_test", { _operation: operation, ...fields });
+      if (result.error) throw new Error("Could not verify the callback attempt in the database.");
+      return z.object({
+        state: z.string().optional(), phone: z.string().optional(),
+        provider_status: z.number().nullable().optional(),
+        conversation_id: z.string().regex(/^conv_[a-zA-Z0-9_-]+$/).nullable().optional(),
+      }).nullable().parse(result.data);
+    };
+    const provider = (path: string, body?: object) => fetch(`https://api.elevenlabs.io/v1/convai/${path}`, {
+      method: body ? "POST" : "GET",
+      body: body ? JSON.stringify(body) : undefined,
+      headers: { "xi-api-key": key, "Content-Type": "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(7500),
+    });
+    if (data === "call") {
+      const claim = await test("claim");
+      if (claim?.state !== "claimed") return { message: claim?.state === "already_attempted"
+        ? "The single test attempt is already recorded. Check its result."
+        : "The staff test number is not configured." };
+      let status = 0;
+      let conversation: string | null = null;
+      try {
+        const result = await provider("sip-trunk/outbound-call", {
+          agent_id: "agent_0001mad3z25aeapvmenk9xvkv4em",
+          agent_phone_number_id: "phnum_2701m9w9mcjxfmavvbgaxk0787vn",
+          to_number: claim.phone,
+          async: true,
+          conversation_initiation_client_data: { dynamic_variables: {
+            call_purpose: "urgent_staff_callback",
+            lead_reference: "TEST-STAF-CALL",
+            requirement: "This is the approved staff routing check. No customer needs a callback.",
+            secret__callback_token: "0".repeat(64),
+          } },
+        });
+        status = result.status;
+        if (result.ok) {
+          const payload = z.object({ success: z.boolean(), conversation_id: z.string().regex(/^conv_[a-zA-Z0-9_-]+$/) })
+            .safeParse(await result.json());
+          if (payload.success && payload.data.success) conversation = payload.data.conversation_id;
+        }
+      } catch {
+        // A timeout can occur after provider acceptance. The recorded claim remains in place.
+      }
+      await test("save", { _status: status, _conversation: conversation });
+      return { message: conversation ? "ElevenLabs accepted the call to 0755." :
+        `The call was not confirmed by ElevenLabs (status ${status || "unknown"}).` };
+    }
+    const attempt = await test("status");
+    if (!attempt) return { message: "No test call has been attempted." };
+    if (!attempt.conversation_id) return { message: `No conversation confirmed (status ${attempt.provider_status ?? "pending"}).` };
+    const response = await provider(`conversations/${attempt.conversation_id}`);
+    if (!response.ok) return { message: `Call accepted. Conversation lookup returned ${response.status}.` };
+    const result = z.object({
+      status: z.enum(["initiated", "in-progress", "processing", "done", "failed"]).optional(),
+      metadata: z.object({ call_duration_secs: z.number().optional() }).optional(),
+      transcript: z.array(z.object({ role: z.string(), message: z.string().nullable().optional() })).optional(),
+    }).parse(await response.json());
+    const answered = result.transcript?.some((turn) => turn.role === "user" && turn.message?.trim());
+    return { message: `Provider status: ${result.status ?? "unknown"}. Duration: ${result.metadata?.call_duration_secs ?? 0}s. ${answered ? "Caller speech recorded." : "No caller speech confirmed."}` };
+  });

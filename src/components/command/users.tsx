@@ -11,7 +11,7 @@ import { roles, moduleNames } from "@/lib/command-model";
 import { UserPlus, ShieldCheck, Check, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Tabs } from "./admin-common";
-import { checkHandoffVoiceRoutes, handoffAssignment } from "@/lib/handoff-notifications.functions";
+import { checkHandoffVoiceRoutes, handoffAssignment, verifyStaffCallbackCall } from "@/lib/handoff-notifications.functions";
 
 function HandoffAssignment({
   profiles,
@@ -26,6 +26,19 @@ function HandoffAssignment({
   const [staff, setStaff] = useState<string>();
   const [phone, setPhone] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [testMessage, setTestMessage] = useState("");
+  const [testingCall, setTestingCall] = useState(false);
+  const verifyCall = useServerFn(verifyStaffCallbackCall);
+  const runCallCheck = async (action: "call" | "status") => {
+    setTestingCall(true);
+    try {
+      setTestMessage((await verifyCall({ data: action })).message);
+    } catch (error) {
+      setTestMessage(error instanceof Error ? error.message : "Could not check the staff callback.");
+    } finally {
+      setTestingCall(false);
+    }
+  };
   const checkVoice = useServerFn(checkHandoffVoiceRoutes);
   const voice = useQuery({ queryKey: ["handoff-voice-routes"], queryFn: () => checkVoice(), enabled: false, retry: false });
   return (
@@ -103,6 +116,13 @@ function HandoffAssignment({
         </div>
       )}
       {voice.error && <p role="alert" className="text-sm text-destructive">{voice.error.message}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={testingCall}
+          onClick={() => void runCallCheck("call")}>Place one test call to 0755</Button>
+        <Button type="button" variant="ghost" disabled={testingCall}
+          onClick={() => void runCallCheck("status")}>Check test call result</Button>
+      </div>
+      {testMessage && <p role="status" className="text-sm">{testMessage}</p>}
     </form>
   );
 }
