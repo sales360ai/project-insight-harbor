@@ -10,11 +10,12 @@ export type CustomerTurn = { enquiry_reference: string; history: Array<{ user?: 
 
 // Only an explicit request in the current message can create a staff action.
 export function requestedWhatsAppHandoff(message: string): HandoffKind | null {
-  const input = message.trim().replaceAll("’", "'");
+  const input = message.trim().replace(/[‘’]/g, "'")
+    .replace(/\b(i|we)\s+d(?=\s+like\s+to\b)/gi, "$1'd");
   if (/\b(?:don'?t|do not|not now|no need|cancel)\b/i.test(input)) return null;
-  if (/\b(?:call me|can (?:i|we) (?:talk|speak)|(?:want|need|would like) to (?:talk|speak))\b[^.!?\n]{0,60}\b(?:now|right away|immediately|asap)\b/i.test(input))
+  if (/\b(?:call me|(?:can|could) (?:i|we) (?:talk|speak)|(?:want|need|would like|i'd like|we'd like) to (?:talk|speak))\b[^.!?\n]{0,60}\b(?:now|right away|immediately|asap)\b/i.test(input))
     return "call_now";
-  if (/\b(?:please (?:book|schedule|arrange)|(?:can|could|would) (?:you|we|i) (?:book|schedule|arrange)|(?:want|need|would like) to (?:book|schedule|arrange))\s+(?:(?:a|an|the)\s+)?(?:consultation|appointment|meeting|call)\b/i.test(input))
+  if (/\b(?:please (?:book|schedule|arrange)|(?:can|could|would) (?:you|we|i) (?:book|schedule|arrange)|(?:want|need|would like|i'd like|we'd like) to (?:book|schedule|arrange))\s+(?:(?:a|an|the)\s+)?(?:consultation|appointment|meeting|call)\b/i.test(input))
     return "consultation";
   return null;
 }
