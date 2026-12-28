@@ -6,13 +6,15 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowUpRight,
-  Bot,
+  BarChart3,
   Clock3,
   MessageSquare,
   Phone,
+  Sparkles,
   Star,
   X,
 } from "lucide-react";
+import advisorOrb from "@/assets/sales-advisor-orb.jpg.asset.json";
 import { askSalesAdvisor } from "@/lib/sales-advisor.functions";
 import {
   advisorNumber,
@@ -45,6 +47,19 @@ function SourceLink({ source, onFollow }: { source: AdvisorSource; onFollow: () 
       {label}
       <ArrowUpRight size={12} />
     </Link>
+  );
+}
+
+function AdvisorOrb({ className }: { className: string }) {
+  return (
+    <img
+      className={className}
+      src={advisorOrb.url}
+      alt=""
+      width={736}
+      height={736}
+      aria-hidden="true"
+    />
   );
 }
 
@@ -131,7 +146,8 @@ export default function SalesAdvisor({ staffName }: { staffName: string }) {
           aria-label="Open Sales Advisor"
           title="Sales Advisor"
         >
-          <Bot size={25} strokeWidth={1.7} />
+          <AdvisorOrb className="advisor-launcher-orb" />
+          <span className="advisor-launcher-status" aria-hidden="true" />
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -149,11 +165,14 @@ export default function SalesAdvisor({ staffName }: { staffName: string }) {
               </button>
             )}
             <div className="advisor-avatar">
-              <Bot size={21} strokeWidth={1.7} />
+              <AdvisorOrb className="advisor-avatar-image" />
             </div>
-            <div className="min-w-0">
+            <div className="advisor-heading">
               <Dialog.Title>Sales Advisor</Dialog.Title>
-              <Dialog.Description>Internal staff assistant</Dialog.Description>
+              <Dialog.Description>
+                <span className="advisor-online-dot" aria-hidden="true" />
+                Online · Staff assistant
+              </Dialog.Description>
             </div>
             <Dialog.Close
               className="advisor-icon-button advisor-close"
@@ -165,29 +184,68 @@ export default function SalesAdvisor({ staffName }: { staffName: string }) {
 
           {view === "home" && (
             <div className="advisor-home">
-              <h2>{firstName ? `How can I help, ${firstName}?` : "How can I help?"}</h2>
+              <div className="advisor-home-intro">
+                <span className="advisor-eyebrow">
+                  <Sparkles size={13} /> PERSONAL AI ASSISTANT
+                </span>
+                <h2>
+                  How may I help
+                  <br />
+                  you today?
+                </h2>
+                <p>
+                  {firstName ? `Hi ${firstName}, ` : ""}get clear answers from your Command Centre.
+                </p>
+              </div>
               <div className="advisor-mode-grid">
                 <button
                   type="button"
                   className="advisor-mode advisor-mode-chat"
                   onClick={() => startChat()}
                 >
-                  <MessageSquare size={18} />
-                  <ArrowUpRight className="advisor-mode-arrow" size={15} />
-                  <span>Chat with advisor</span>
+                  <span className="advisor-mode-icon">
+                    <MessageSquare size={20} />
+                  </span>
+                  <ArrowUpRight className="advisor-mode-arrow" size={17} />
+                  <span className="advisor-mode-title">
+                    Chat with
+                    <br />
+                    Advisor
+                  </span>
+                  <span className="advisor-mode-caption">Workspace answers</span>
                 </button>
-                <button
-                  type="button"
-                  className="advisor-mode advisor-mode-talk"
-                  onClick={() => setView("voice")}
-                >
-                  <Phone size={18} />
-                  <ArrowUpRight className="advisor-mode-arrow" size={15} />
-                  <span>Talk with advisor</span>
-                </button>
+                <div className="advisor-mode-side">
+                  <button
+                    type="button"
+                    className="advisor-mode advisor-mode-talk"
+                    onClick={() => setView("voice")}
+                  >
+                    <span className="advisor-mode-icon">
+                      <Phone size={17} />
+                    </span>
+                    <ArrowUpRight className="advisor-mode-arrow" size={15} />
+                    <span className="advisor-mode-title">Talk with Advisor</span>
+                    <span className="advisor-mode-caption">Voice support</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="advisor-mode advisor-mode-insights"
+                    onClick={() => startChat("Summarize our sales pipeline and open enquiries.")}
+                  >
+                    <span className="advisor-mode-icon">
+                      <BarChart3 size={17} />
+                    </span>
+                    <ArrowUpRight className="advisor-mode-arrow" size={15} />
+                    <span className="advisor-mode-title">Sales snapshot</span>
+                    <span className="advisor-mode-caption">Pipeline overview</span>
+                  </button>
+                </div>
               </div>
               <section className="advisor-section" aria-label="Suggested questions">
-                <h3>Try asking</h3>
+                <div className="advisor-section-head">
+                  <h3>Try asking</h3>
+                  <span>Quick prompts</span>
+                </div>
                 {advisorQuestions.map((text) => (
                   <button
                     className="advisor-list-item"
@@ -203,7 +261,7 @@ export default function SalesAdvisor({ staffName }: { staffName: string }) {
               </section>
               <section className="advisor-section" aria-label="Message history">
                 <div className="advisor-section-head">
-                  <h3>Message history</h3>
+                  <h3>Recent conversations</h3>
                   {turns.length > 0 && (
                     <button type="button" onClick={() => startChat()}>
                       View chat
@@ -241,11 +299,29 @@ export default function SalesAdvisor({ staffName }: { staffName: string }) {
                 role="log"
                 aria-label="Advisor conversation"
                 aria-live="polite"
+                aria-busy={busy}
               >
                 {!turns.length && (
-                  <p className="advisor-empty">
-                    Ask about enquiries, customers, quotes, follow-ups or your sales pipeline.
-                  </p>
+                  <div className="advisor-chat-empty">
+                    <AdvisorOrb className="advisor-chat-empty-orb" />
+                    <h3>What would you like to know?</h3>
+                    <p>
+                      Ask about enquiries, customers, quotes, follow-ups or your sales pipeline.
+                    </p>
+                    <div className="advisor-prompt-list">
+                      {advisorQuestions.slice(0, 2).map((text) => (
+                        <button
+                          type="button"
+                          className="advisor-prompt-chip"
+                          key={text}
+                          onClick={() => startChat(text)}
+                        >
+                          <span>{text}</span>
+                          <ArrowUpRight size={13} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
                 {turns.map((turn) => (
                   <article id={`advisor-turn-${turn.id}`} key={turn.id} className="advisor-turn">
@@ -267,56 +343,74 @@ export default function SalesAdvisor({ staffName }: { staffName: string }) {
                         <Star size={15} fill={turn.starred ? "currentColor" : "none"} />
                       </button>
                     </div>
-                    {turn.result ? (
-                      <div className="advisor-answer">
-                        <p>{turn.result.ok ? turn.result.answer : turn.result.error}</p>
-                        {turn.result.ok && turn.result.sources.length > 0 && (
-                          <div className="advisor-sources" aria-label="Command Centre sources">
-                            {turn.result.sources.map((source) => (
-                              <SourceLink
-                                key={`${source.module}:${source.reference ?? ""}`}
-                                source={source}
-                                onFollow={() => {
-                                  setOpen(false);
-                                  setView("home");
-                                }}
-                              />
-                            ))}
-                          </div>
-                        )}
-                        {!turn.result.ok && (
-                          <button
-                            type="button"
-                            className="advisor-retry"
-                            onClick={() => startChat(turn.question)}
-                          >
-                            Use this question again
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="advisor-empty">Checking your workspace…</p>
-                    )}
+                    <div className="advisor-response">
+                      <AdvisorOrb className="advisor-response-avatar" />
+                      {turn.result ? (
+                        <div className="advisor-answer">
+                          <span className="advisor-answer-label">Sales Advisor</span>
+                          <p>{turn.result.ok ? turn.result.answer : turn.result.error}</p>
+                          {turn.result.ok && turn.result.sources.length > 0 && (
+                            <div className="advisor-sources" aria-label="Command Centre sources">
+                              {turn.result.sources.map((source) => (
+                                <SourceLink
+                                  key={`${source.module}:${source.reference ?? ""}`}
+                                  source={source}
+                                  onFollow={() => {
+                                    setOpen(false);
+                                    setView("home");
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          )}
+                          {!turn.result.ok && (
+                            <button
+                              type="button"
+                              className="advisor-retry"
+                              onClick={() => startChat(turn.question)}
+                            >
+                              Use this question again
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div
+                          className="advisor-typing"
+                          role="status"
+                          aria-label="Sales Advisor is typing"
+                        >
+                          <span>Sales Advisor is typing</span>
+                          <span className="advisor-typing-dots" aria-hidden="true">
+                            <i />
+                            <i />
+                            <i />
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </article>
                 ))}
               </div>
               <form className="advisor-composer" onSubmit={(event) => void send(event)}>
-                <textarea
-                  ref={input}
-                  value={question}
-                  rows={2}
-                  aria-label="Ask the Sales Advisor"
-                  placeholder="Ask about the Command Centre…"
-                  maxLength={1500}
-                  onChange={(event) => setQuestion(event.target.value)}
-                />
-                <button
-                  type="submit"
-                  aria-label="Send question"
-                  disabled={busy || !question.trim()}
-                >
-                  <ArrowUp size={20} />
-                </button>
+                <div className="advisor-composer-box">
+                  <textarea
+                    ref={input}
+                    value={question}
+                    rows={2}
+                    aria-label="Ask the Sales Advisor"
+                    placeholder="Ask Sales360 AI anything…"
+                    maxLength={1500}
+                    onChange={(event) => setQuestion(event.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Send question"
+                    disabled={busy || !question.trim()}
+                  >
+                    <ArrowUp size={19} />
+                  </button>
+                </div>
+                <p>Answers use only your permitted workspace data.</p>
               </form>
             </>
           )}
@@ -324,9 +418,13 @@ export default function SalesAdvisor({ staffName }: { staffName: string }) {
           {view === "voice" && (
             <div className="advisor-voice">
               <div className="advisor-voice-icon">
-                <Phone size={29} strokeWidth={1.6} />
+                <AdvisorOrb className="advisor-voice-orb" />
+                <span>
+                  <Phone size={19} strokeWidth={1.8} />
+                </span>
               </div>
-              <h2>Talk with the Sales Advisor</h2>
+              <span className="advisor-eyebrow">VOICE ASSISTANT</span>
+              <h2>Talk with your Sales Advisor</h2>
               <p className="advisor-number">+91 80 6427 8700</p>
               <a className="advisor-dial" href={`tel:${advisorNumber}`}>
                 <Phone size={17} />

@@ -132,6 +132,15 @@
  --glass-solid: #FFFFFF;
  --grid: rgba(15,20,50,.06);
  --hatch: repeating-linear-gradient(45deg, var(--primary) 0 4px, var(--primary-soft) 4px 8px);
+ --advisor-canvas: #101426;
+ --advisor-panel: #191E33;
+ --advisor-hover: #232943;
+ --advisor-line: rgba(255,255,255,0.09);
+ --advisor-copy: #F5F6FF;
+ --advisor-muted: #A9B0CC;
+ --advisor-lavender: #C8BFFF;
+ --advisor-pink: #F3C6DE;
+ --advisor-on-accent: #171A31;
 }
 .dark {
  --canvas: #080A14;
