@@ -1,6 +1,14 @@
 import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { FileDown, FileSpreadsheet, BookOpen, ArrowUpRight } from "lucide-react";
+import { Link, useHydrated } from "@tanstack/react-router";
+import {
+  FileDown,
+  FileSpreadsheet,
+  BookOpen,
+  ArrowUpRight,
+  SlidersHorizontal,
+  X,
+  ChartNoAxesCombined,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CommandRecord } from "@/lib/command-model";
 import {
@@ -16,7 +24,7 @@ import { detailsOf, text } from "@/lib/sales-model";
 import { useServerFn } from "@tanstack/react-start";
 import { logSensitiveExport } from "@/lib/admin.functions";
 import { toast } from "sonner";
-import { VirtualList, Tabs } from "./admin-common";
+import { VirtualList } from "./admin-common";
 import { useWorkspace } from "./workspace";
 import { isAggregateViewer } from "@/lib/reporting-viewer-model";
 import { ReportingViewer } from "./reporting-viewer";
@@ -45,14 +53,16 @@ function RecordReportsView({
   dictionary?: boolean;
   stalledDays?: number;
 }) {
+  const hydrated = useHydrated();
   const [category, setCategory] = useState<string>(reportCategories[0]);
   const [filters, setFilters] = useState<ReportFilter>(defaultReportFilter);
+  const [showFilters, setShowFilters] = useState(false);
   const [busy, setBusy] = useState(false);
   const auditExport = useServerFn(logSensitiveExport);
   const scopedRecords = useMemo(() => summaryPopulation(records, test), [records, test]);
   const rows = useMemo(() => reportRows(scopedRecords, filters), [scopedRecords, filters]);
   const metrics = useMemo(() => buildMetrics(rows, stalledDays), [rows, stalledDays]);
-  const summary = useMemo(() => salesHeadSummary(rows, stalledDays), [rows, test, stalledDays]);
+  const summary = useMemo(() => salesHeadSummary(rows, stalledDays), [rows, stalledDays]);
   const shown = dictionary ? metrics : metrics.filter((m) => m.category === category);
   const refreshed = rows
     .map((r) => r.updated_at)
@@ -131,12 +141,24 @@ function RecordReportsView({
   };
   return (
     <>
-      <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:justify-between">
+      <div className="report-toolbar mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:justify-between">
         <div className="min-w-0 text-xs text-muted-foreground">
           {rows.length} permitted records, Last refresh{" "}
           {refreshed ? new Date(refreshed).toLocaleString("en-IN") : "Not available"}
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {!dictionary && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!hydrated}
+              aria-expanded={showFilters}
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <SlidersHorizontal size={14} />
+              Filters
+            </Button>
+          )}
           <Button
             variant="outline"
             size="icon"
@@ -159,59 +181,116 @@ function RecordReportsView({
           </Button>
         </div>
       </div>
-      <div className="report-filters mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
-        <label className="text-xs">
-          From
-          <input
-            aria-label="Report from date"
-            className="form-input mt-1"
-            type="date"
-            value={filters.from}
-            onChange={(e) => setFilters({ ...filters, from: e.target.value })}
-          />
-        </label>
-        <label className="text-xs">
-          To
-          <input
-            aria-label="Report to date"
-            className="form-input mt-1"
-            type="date"
-            value={filters.to}
-            onChange={(e) => setFilters({ ...filters, to: e.target.value })}
-          />
-        </label>
-        {(["source", "product", "person", "stage", "segment"] as const).map((k) => (
-          <label key={k} className="text-xs capitalize">
-            {k}
-            <select
-              aria-label={`Report ${k}`}
-              className="form-input mt-1"
-              value={filters[k]}
-              onChange={(e) => setFilters({ ...filters, [k]: e.target.value })}
+      {!dictionary && (
+        <nav aria-label="Report categories" className="report-category-grid mb-6">
+          {reportCategories.map((tab, i) => (
+            <button
+              key={tab}
+              type="button"
+              aria-pressed={category === tab}
+              onClick={() => setCategory(tab)}
+              className={`report-category ${category === tab ? "selected" : ""}`}
             >
-              <option>All</option>
-              {(k === "segment" ? ["Previous purchasers", "Qualified leads"] : values(k)).map(
-                (v) => (
-                  <option key={v}>{v}</option>
-                ),
-              )}
-            </select>
-          </label>
-        ))}
-      </div>
+              <span className="report-category-number">{String(i + 1).padStart(2, "0")}</span>
+              {tab}
+            </button>
+          ))}
+        </nav>
+      )}
+      {(showFilters || dictionary) && (
+        <section aria-label="Report filters" className="panel mb-6 p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Refine your report</h2>
+            <Button variant="ghost" size="sm" onClick={() => setFilters(defaultReportFilter)}>
+              <X size={14} />
+              Clear filters
+            </Button>
+          </div>
+          <div className="report-filters grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-xs">
+              From
+              <input
+                aria-label="Report from date"
+                className="form-input mt-1"
+                type="date"
+                value={filters.from}
+                onChange={(e) => setFilters({ ...filters, from: e.target.value })}
+              />
+            </label>
+            <label className="text-xs">
+              To
+              <input
+                aria-label="Report to date"
+                className="form-input mt-1"
+                type="date"
+                value={filters.to}
+                onChange={(e) => setFilters({ ...filters, to: e.target.value })}
+              />
+            </label>
+            {(["source", "product", "person", "stage", "segment"] as const).map((k) => (
+              <label key={k} className="text-xs capitalize">
+                {k}
+                <select
+                  aria-label={`Report ${k}`}
+                  className="form-input mt-1"
+                  value={filters[k]}
+                  onChange={(e) => setFilters({ ...filters, [k]: e.target.value })}
+                >
+                  <option>All</option>
+                  {(k === "segment" ? ["Previous purchasers", "Qualified leads"] : values(k)).map(
+                    (v) => (
+                      <option key={v}>{v}</option>
+                    ),
+                  )}
+                </select>
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
       {!dictionary && (
         <>
-          <div className="mb-4 flex justify-end">
-            <Button asChild variant="link" className="text-xs">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="mb-1 text-xs font-medium text-primary">PERFORMANCE OVERVIEW</p>
+              <h2 className="font-display text-xl font-bold">{category}</h2>
+            </div>
+            <Button asChild variant="ghost" size="sm">
               <Link to="/modules/reports/dictionary">
-                <BookOpen />
+                <BookOpen size={14} />
                 Metric Dictionary
                 <ArrowUpRight size={14} />
               </Link>
             </Button>
           </div>
+          <div
+            className={`report-metrics mb-6 grid gap-4 sm:grid-cols-2 ${shown.length >= 4 ? "xl:grid-cols-4" : ""}`}
+          >
+            {shown.map((m, i) => (
+              <article
+                className={`panel report-stat p-5 ${i === 0 ? "report-stat-featured" : ""}`}
+                key={m.name}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-xs font-medium">{m.name}</h3>
+                  <span className="report-stat-icon">
+                    <ChartNoAxesCombined size={16} />
+                  </span>
+                </div>
+                <p
+                  className={`mt-5 mb-4 font-display font-bold ${typeof m.value === "number" ? "text-3xl" : "text-sm"}`}
+                >
+                  {typeof m.value === "number" ? m.value.toLocaleString("en-IN") : m.value}
+                </p>
+                <p className="text-xs leading-relaxed opacity-75">{m.calculation}</p>
+              </article>
+            ))}
+          </div>
           <ReportCharts records={rows} />
-          <section className="panel mb-8 p-5" aria-labelledby="sales-head-summary">
+          <section
+            className="panel report-summary mb-6 p-5 sm:p-6"
+            aria-labelledby="sales-head-summary"
+          >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 id="sales-head-summary" className="text-sm font-semibold">
                 Sales Head Summary{test ? ", Sample preview" : ""}
@@ -261,22 +340,6 @@ function RecordReportsView({
               </p>
             )}
           </section>
-          <Tabs tabs={reportCategories} active={category} onChange={setCategory} />
-          <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {shown.map((m) => (
-              <article className="panel p-5" key={m.name}>
-                <h2 className="text-xs text-muted-foreground">{m.name}</h2>
-                <p
-                  className={`mt-4 font-semibold ${typeof m.value === "number" ? "text-2xl" : "text-sm"}`}
-                >
-                  {typeof m.value === "number" ? m.value.toLocaleString("en-IN") : m.value}
-                </p>
-                <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                  {m.calculation}
-                </p>
-              </article>
-            ))}
-          </div>
         </>
       )}
       {dictionary ? (
@@ -318,34 +381,7 @@ function RecordReportsView({
             </article>
           )}
         />
-      ) : (
-        <>
-          <h2 className="mb-3 text-sm font-semibold">Supporting records</h2>
-          <VirtualList
-            items={rows}
-            estimate={70}
-            render={(r) => (
-              <Link
-                to="/modules/$module"
-                params={{ module: r.module }}
-                search={{ q: r.reference }}
-                className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b py-4 text-xs"
-              >
-                <div className="min-w-0">
-                  <span className="text-primary">{r.reference}</span>
-                  <p className="mt-1 truncate">
-                    {r.title}, {r.owner_name}
-                  </p>
-                </div>
-                <span>
-                  {r.status}
-                  <ArrowUpRight className="ml-2 inline" size={12} />
-                </span>
-              </Link>
-            )}
-          />
-        </>
-      )}
+      ) : null}
     </>
   );
 }

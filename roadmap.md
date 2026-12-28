@@ -89,3 +89,9 @@
 - [x] Sales360 public-site catalogue (25) and knowledge (39) loaded as real staff records
 - [ ] Signed-in on-screen check of import, download of the original file and catalogue/knowledge lists (needs a staff session)
 - [ ] Publish: blocked while unrelated unpublished work (staff voice, Social profile, Message Templates) is on this branch
+
+# Current design request
+- [x] Redesign Reports & Analytics; move category tabs up and remove Supporting records without changing metrics or exports
+- [x] Personal left-panel rename/reorder controls and account-logo upload, saved per staff member
+- [x] Tests and desktop/narrow-screen browser checks; no publication
+- [ ] Signed-in personal layout save/reload and logo upload verification (requires owner staff session; mock controls tested)

@@ -85,7 +85,7 @@ export function ReportingViewer() {
       : report.isError ? <p role="alert" className="text-sm text-destructive">Reporting summary unavailable. Please try again.</p>
       : report.data && <>
         <p className="mb-4 text-xs text-muted-foreground">Test, {report.data.from ?? "All dates"} to {report.data.to ?? "Latest"}, As of {new Date(report.data.as_of).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST{!matches ? ", Apply the selected dates to refresh" : ""}</p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{rows.map((row) => <article className="panel min-w-0 p-5" key={row.Metric}>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{rows.map((row) => <article className="panel report-stat min-w-0 p-5" key={row.Metric}>
           <h3 className="text-xs text-muted-foreground">{row.Metric}</h3><p className="mt-4 break-words text-2xl font-semibold">{row.Value}</p>
         </article>)}</div>
       </>}

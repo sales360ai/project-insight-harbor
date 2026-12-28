@@ -30,7 +30,7 @@ function Breakdown({ rows, empty, color }: { rows: Count[]; empty: string; color
   const max = Math.max(1, ...rows.map(({ value }) => value));
   if (!rows.length) return <p className="py-8 text-sm text-muted-foreground">{empty}</p>;
   return (
-    <ul className="mt-5 space-y-3">
+    <ul className="report-breakdown mt-5 space-y-3">
       {rows.map(({ label, value }) => (
         <li key={label}>
           <div className="mb-1.5 flex items-start justify-between gap-3 text-xs">
@@ -85,8 +85,8 @@ export function ReportCharts({ records }: { records: CommandRecord[] }) {
   const last = data.days.at(-1);
 
   return (
-    <div className="mb-7 grid gap-4 xl:grid-cols-2">
-      <figure className="panel p-5 sm:p-6 xl:col-span-2">
+    <div className="mb-7 grid gap-4 xl:grid-cols-3">
+      <figure className="panel report-trend p-5 sm:p-6 xl:col-span-2">
         <figcaption className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 font-semibold">
@@ -114,14 +114,14 @@ export function ReportCharts({ records }: { records: CommandRecord[] }) {
                   <span className="sr-only">
                     {dateLabel(label)}, {value} enquiries
                   </span>
-                  <span aria-hidden className="flex h-32 flex-col justify-end border-b">
+                  <span aria-hidden className="flex h-44 flex-col justify-end border-b">
                     {value > 0 && (
                       <>
                         <span className="mb-1 text-center text-[10px] font-medium tabular-nums">
                           {value}
                         </span>
                         <span
-                          className="block rounded-t-md bg-primary/75"
+                          className="report-bar block rounded-t-md bg-primary/75"
                           style={{ height: `${Math.max(6, (value / peak) * 78)}%` }}
                         />
                       </>
@@ -149,14 +149,14 @@ export function ReportCharts({ records }: { records: CommandRecord[] }) {
           color="bg-primary/75"
         />
       </figure>
-      <figure className="panel min-w-0 p-5 sm:p-6">
+      <figure className="panel min-w-0 p-5 sm:p-6 xl:col-span-3">
         <figcaption className="flex items-center gap-2 font-semibold">
           <GitBranch size={17} /> Opportunities by stage
         </figcaption>
         <Breakdown
           rows={data.stages}
           empty="No opportunities in the filtered records."
-          color="bg-emerald-600"
+          color="bg-primary/75"
         />
       </figure>
     </div>
