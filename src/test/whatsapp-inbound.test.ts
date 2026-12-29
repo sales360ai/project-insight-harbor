@@ -75,6 +75,25 @@ describe("WhatsApp receiver", () => {
     expect(m.rows[0]).toMatchObject({ outcome: "ingested", attempts: 1 });
   });
 
+  it("replies from a saved transcript after an interrupted voice-note intake", async () => {
+    const m = memory();
+    const messageId = "wamid.FIXTUREVOICE";
+    const transcript = "[WhatsApp voice note]\nDo you build online shops?";
+    const replies: InboundEvent[] = [];
+    m.store.savedMediaText = async () => transcript;
+    m.store.replyToStaffGreeting = async (event) => { replies.push(event); };
+
+    const response = await m.post(signed(wrap({ messages: [{
+      from: "919000000001", timestamp: "1766300000", id: messageId, type: "audio",
+      audio: { id: "123456", mime_type: "audio/ogg; codecs=opus" },
+    }] })));
+
+    expect(response.status).toBe(200);
+    expect(m.calls).toHaveLength(0);
+    expect(m.rows[0]?.outcome).toBe("ingested");
+    expect(replies).toMatchObject([{ message_id: messageId, text: transcript }]);
+  });
+
   it("rejects invalid, stale or unsigned callbacks without storing or ingesting anything", async () => {
     const m = memory();
     expect((await m.post(signed(wrap(text()), { secret: "wrong" }))).status).toBe(401);

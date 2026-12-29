@@ -2,7 +2,7 @@ import { verifyWebhookRequest, WebhookError } from "@lovable.dev/webhooks-js";
 import type { Json } from "@/integrations/supabase/types";
 import type { CustomerTurn } from "./whatsapp-greeting.server";
 import { requestUrgentStaffCall } from "./whatsapp-staff-alert.server";
-import { classifyIngest, INGEST_BATCH, MAX_ATTEMPTS, planDelivery, retryDelayMinutes, type InboundEvent, type IngestFailure } from "./whatsapp-inbound";
+import { classifyIngest, INGEST_BATCH, MAX_ATTEMPTS, planDelivery, retryDelayMinutes, type InboundEvent, type InboundMedia, type IngestFailure } from "./whatsapp-inbound";
 
 export type EventRow = { id: string; event: string; payload: unknown; processed_at: string | null; attempts: number };
 type RowPatch = { processed_at?: string; outcome: string; processing_error: string | null; attempts: number; next_attempt_at?: string };
@@ -12,6 +12,7 @@ export interface InboundStore {
   update(id: string, patch: RowPatch): Promise<void>;
   pending(excludeId: string, limit: number): Promise<EventRow[]>;
   ingest(events: InboundEvent[]): Promise<IngestFailure | null>;
+  savedMediaText?(media: InboundMedia): Promise<string | null>;
   replyToStaffGreeting?(event: InboundEvent): Promise<void>;
 }
 type WaitUntil = (task: Promise<void>) => void;
@@ -47,12 +48,20 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
     return;
   }
   const { analyseWhatsAppMedia, shouldReplyToProcessedMedia } = await import("./whatsapp-media.server");
-  const events = [...plan.events];
-  for (const media of plan.media ?? []) events.push(await analyseWhatsAppMedia(media, process.env));
+  const events: { event: InboundEvent; media?: InboundMedia }[] = plan.events.map((event) => ({ event }));
   const reply = async (event: InboundEvent) => {
     if (shouldReplyToProcessedMedia(event)) await store.replyToStaffGreeting?.(event).catch(() => log({ kind: "staff_reply_error" }));
   };
   let accepted = 0;
+  for (const media of plan.media ?? []) {
+    const previous = await store.savedMediaText?.(media);
+    if (previous) {
+      await reply({ ...media, type: "text", text: previous });
+      accepted += 1;
+    } else {
+      events.push({ event: await analyseWhatsAppMedia(media, process.env), media });
+    }
+  }
   let rejected = 0;
   let category: string | null = null;
   const defer = async (failure: IngestFailure) => {
@@ -62,17 +71,26 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
   };
   for (let i = 0; i < events.length; i += INGEST_BATCH) {
     const chunk = events.slice(i, i + INGEST_BATCH);
-    const failure = await ingestWithRetry(store, chunk, sleep);
+    const failure = await ingestWithRetry(store, chunk.map(({ event }) => event), sleep);
     if (!failure) {
       accepted += chunk.length;
-      for (const event of chunk) await reply(event);
+      for (const { event } of chunk) await reply(event);
       continue;
+    }
+    const single = chunk.length === 1 ? chunk[0] : undefined;
+    if (single?.media) {
+      const committed = await store.savedMediaText?.(single.media);
+      if (committed) {
+        accepted += 1;
+        await reply({ ...single.event, text: committed });
+        continue;
+      }
     }
     if (failure.transient) return defer(failure);
     category = failure.category;
     if (chunk.length === 1) { rejected += 1; continue; }
     // One rejected event must not hold back the rest of its batch.
-    for (const single of chunk) {
+    for (const { event: single } of chunk) {
       const one = await ingestWithRetry(store, [single], sleep);
       if (!one) {
         accepted += 1;
@@ -82,7 +100,7 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
       else { rejected += 1; category = one.category; }
     }
   }
-  const outcome = events.length === 0 ? "no_text_messages" : rejected === 0 ? "ingested" : accepted === 0 ? "rejected" : "partly_rejected";
+  const outcome = accepted + rejected === 0 ? "no_text_messages" : rejected === 0 ? "ingested" : accepted === 0 ? "rejected" : "partly_rejected";
   await done(outcome, category);
   log({ kind: "messages", accepted, rejected, unsupported: plan.unsupported, invalid: plan.invalid, ...(category ? { category } : {}) });
 }
@@ -209,9 +227,21 @@ export async function databaseStore(): Promise<InboundStore> {
     },
     async ingest(events) {
       try {
-        const { data, error } = await supabaseAdmin.rpc("command_ingest_whatsapp_test_batch", { _events: events }).abortSignal(AbortSignal.timeout(2500));
+        const isMedia = events.some((event) => /^\[WhatsApp (voice note|image)\]/.test(event.text));
+        const { data, error } = await supabaseAdmin.rpc("command_ingest_whatsapp_test_batch", { _events: events }).abortSignal(AbortSignal.timeout(isMedia ? 7500 : 2500));
         return classifyIngest({ data, error }, events.length);
       } catch { return { transient: true, category: "network" }; }
+    },
+    async savedMediaText(media) {
+      const { data, error } = await supabaseAdmin.from("command_records").select("details")
+        .eq("module", "leads").eq("environment", "Test").eq("is_demo", false)
+        .eq("source", "AI Command Centre — WhatsApp Test")
+        .eq("details->>whatsapp_message_id", media.message_id)
+        .eq("details->>phone", media.from).maybeSingle();
+      if (error || !data?.details || typeof data.details !== "object" || Array.isArray(data.details)) return null;
+      const text = data.details["original_text"];
+      const marker = media.kind === "audio" ? "[WhatsApp voice note]" : "[WhatsApp image]";
+      return typeof text === "string" && text.startsWith(marker + "\n") ? text : null;
     },
     async replyToStaffGreeting(event) {
       let urgentTask: string | undefined;
