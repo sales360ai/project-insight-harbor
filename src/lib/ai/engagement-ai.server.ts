@@ -20,17 +20,20 @@ export async function runEngagementAi({
   question,
   context,
   onBlocked,
+  direct = false,
 }: {
   apiKey: string;
+  direct?: boolean;
   request: Request;
   question: string;
   context: string;
   onBlocked: (failure: AiFailure) => Promise<void>;
 }) {
   try {
+    const model = direct ? "gpt-4o-mini" : "openai/gpt-6-astra";
     const { result } = createResponsesCall(
       request,
-      { apiKey, baseURL: "https://ai.gateway.lovable.dev/v1", model: "openai/gpt-6-astra" },
+      { apiKey, baseURL: direct ? "https://api.openai.com/v1" : "https://ai.gateway.lovable.dev/v1", model },
       [
         {
           role: "user",
@@ -46,7 +49,7 @@ export async function runEngagementAi({
         error: "The AI provider returned no usable response. This request has stopped.",
         status: 200,
       };
-    return { ok: true as const, text: output, model: "openai/gpt-6-astra" };
+    return { ok: true as const, text: output, model };
   } catch (error) {
     const failure = safeError(error);
     if (failure.terminal) await onBlocked(failure);

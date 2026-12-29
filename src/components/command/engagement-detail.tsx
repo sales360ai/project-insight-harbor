@@ -403,6 +403,13 @@ export function EngagementDetail({
                 </h3>
                 <p className="whitespace-pre-wrap text-xs leading-6">{text(d["instructions"])}</p>
                 <div className="flex flex-wrap gap-2">
+                  {record.reference.startsWith("AI-LIVE-") && record.status === "Active" && (
+                    <Button size="sm" disabled={ai.busy} onClick={() => {
+                      void ai.run(record.id, "role_review", "Review current records for this role. Follow its stated scope and show specific priorities with evidence.").then((result) => {
+                        if (result) setTestOutput(result.text);
+                      });
+                    }}>Run live review</Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"

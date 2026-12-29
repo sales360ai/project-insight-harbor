@@ -235,7 +235,8 @@ export const sendWhatsAppInboxMessage = createServerFn({ method: "POST" })
       if (data.file && fileType) {
         const form = new FormData();
         form.set("messaging_product", "whatsapp");
-        form.set("file", data.file, data.file.name);
+        form.set("type", data.file.type.split(";")[0] ?? "application/octet-stream");
+        form.set("file", data.file.slice(0, data.file.size, data.file.type.split(";")[0]), data.file.name);
         const upload = await fetch(`${gateway}/media`, {
           method: "POST",
           headers,
@@ -246,6 +247,7 @@ export const sendWhatsAppInboxMessage = createServerFn({ method: "POST" })
         const uploaded: { id?: unknown } = upload.ok ? await upload.json() : {};
         if (typeof uploaded.id !== "string" || !/^\d+$/.test(uploaded.id)) {
           state = "rejected";
+          console.warn("WhatsApp media upload rejected", upload.status);
           throw new Error("Attachment upload was rejected.");
         }
         Object.assign(payload, {

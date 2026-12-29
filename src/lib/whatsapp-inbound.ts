@@ -4,8 +4,9 @@ export const MAX_ATTEMPTS = 5;
 export const INGEST_BATCH = 10;
 
 export type InboundEvent = { phone_number_id: string; message_id: string; from: string; name: string; text: string; timestamp: string; type: "text" };
+export type InboundMedia = Omit<InboundEvent, "text" | "type"> & { id: string; mime: string; caption?: string; kind: "audio" | "image" };
 export type DeliveryPlan =
-  | { kind: "messages"; events: InboundEvent[]; unsupported: number; invalid: number }
+  | { kind: "messages"; events: InboundEvent[]; media?: InboundMedia[]; unsupported: number; invalid: number }
   | { kind: "status"; statuses: number; failed: number }
   | { kind: "unauthorized_number" }
   | { kind: "ignored" }
@@ -38,23 +39,36 @@ export function planDelivery(event: string, payload: unknown): DeliveryPlan {
     if (contact && name) names.set(str(contact["wa_id"]), name);
   }
   const events: InboundEvent[] = [];
+  const media: InboundMedia[] = [];
   const seen = new Set<string>();
   let unsupported = 0;
   let invalid = 0;
   for (const m of list(value["messages"])) {
     const message = obj(m);
-    if (!message || str(message["type"]) !== "text") { unsupported += 1; continue; }
+    const kind = str(message?.["type"]);
+    if (!message || !["text", "audio", "image"].includes(kind)) { unsupported += 1; continue; }
     const id = str(message["id"]).trim();
     const from = str(message["from"]).trim().replace(/^\+/, "");
     const text = str(obj(message["text"])?.["body"]);
     const timestamp = str(message["timestamp"]);
     const body = text.trim();
+    if (kind === "audio" || kind === "image") {
+      const item = obj(message[kind]);
+      const mediaId = str(item?.["id"]);
+      const mime = str(item?.["mime_type"]);
+      if (!/^\d{5,32}$/.test(mediaId) || !mime.startsWith(kind + "/") || id.length < 5 || id.length > 512 || !/^[1-9][0-9]{6,14}$/.test(from) || !/^[0-9]{1,12}$/.test(timestamp)) { invalid += 1; continue; }
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const caption = str(item?.["caption"]);
+      media.push({ id: mediaId, mime, kind, caption, phone_number_id: WHATSAPP_PHONE_NUMBER_ID, message_id: id, from: `+${from}`, name: (names.get(from) ?? "").slice(0,160).trim() || "WhatsApp contact", timestamp });
+      continue;
+    }
     if (id.length < 5 || id.length > 512 || !/^[1-9][0-9]{6,14}$/.test(from) || body.length < 1 || body.length > 12000 || !/^[0-9]{1,12}$/.test(timestamp)) { invalid += 1; continue; }
     if (seen.has(id)) continue;
     seen.add(id);
     events.push({ phone_number_id: WHATSAPP_PHONE_NUMBER_ID, message_id: id, from: `+${from}`, name: (names.get(from) ?? "").slice(0, 160).trim() || "WhatsApp contact", text: body, timestamp, type: "text" });
   }
-  return { kind: "messages", events, unsupported, invalid };
+  return { kind: "messages", events, ...(media.length ? { media } : {}), unsupported, invalid };
 }
 
 /** Checks the intake result. Returns null only when every event was accepted into Test; rejections are final, anything else may be retried. */

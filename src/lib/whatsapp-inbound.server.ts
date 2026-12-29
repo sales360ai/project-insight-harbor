@@ -46,6 +46,12 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
     log(plan.kind === "status" ? { kind: "status", statuses: plan.statuses, failed: plan.failed } : { kind: plan.kind });
     return;
   }
+  const { analyseWhatsAppMedia, shouldReplyToProcessedMedia } = await import("./whatsapp-media.server");
+  const events = [...plan.events];
+  for (const media of plan.media ?? []) events.push(await analyseWhatsAppMedia(media, process.env));
+  const reply = async (event: InboundEvent) => {
+    if (shouldReplyToProcessedMedia(event)) await store.replyToStaffGreeting?.(event).catch(() => log({ kind: "staff_reply_error" }));
+  };
   let accepted = 0;
   let rejected = 0;
   let category: string | null = null;
@@ -54,12 +60,12 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
     await store.update(row.id, { outcome: exhausted ? "needs_review" : "pending", processing_error: failure.category, attempts, next_attempt_at: new Date(Date.now() + retryDelayMinutes(attempts) * 60_000).toISOString() });
     log({ kind: "messages", deferred: true, exhausted, category: failure.category, attempts });
   };
-  for (let i = 0; i < plan.events.length; i += INGEST_BATCH) {
-    const chunk = plan.events.slice(i, i + INGEST_BATCH);
+  for (let i = 0; i < events.length; i += INGEST_BATCH) {
+    const chunk = events.slice(i, i + INGEST_BATCH);
     const failure = await ingestWithRetry(store, chunk, sleep);
     if (!failure) {
       accepted += chunk.length;
-      for (const event of chunk) await store.replyToStaffGreeting?.(event).catch(() => log({ kind: "staff_reply_error" }));
+      for (const event of chunk) await reply(event);
       continue;
     }
     if (failure.transient) return defer(failure);
@@ -70,13 +76,13 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
       const one = await ingestWithRetry(store, [single], sleep);
       if (!one) {
         accepted += 1;
-        await store.replyToStaffGreeting?.(single).catch(() => log({ kind: "staff_reply_error" }));
+        await reply(single);
       }
       else if (one.transient) return defer(one);
       else { rejected += 1; category = one.category; }
     }
   }
-  const outcome = plan.events.length === 0 ? "no_text_messages" : rejected === 0 ? "ingested" : accepted === 0 ? "rejected" : "partly_rejected";
+  const outcome = events.length === 0 ? "no_text_messages" : rejected === 0 ? "ingested" : accepted === 0 ? "rejected" : "partly_rejected";
   await done(outcome, category);
   log({ kind: "messages", accepted, rejected, unsupported: plan.unsupported, invalid: plan.invalid, ...(category ? { category } : {}) });
 }

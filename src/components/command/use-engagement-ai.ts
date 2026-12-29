@@ -7,7 +7,7 @@ export function useEngagementAi(test: boolean) {
   const [error, setError] = useState("");
   const run = async (
     id: string,
-    mode: "draft" | "mentor" | "role_test" | "knowledge",
+    mode: "draft" | "mentor" | "role_test" | "role_review" | "knowledge",
     question: string,
   ) => {
     setError("");

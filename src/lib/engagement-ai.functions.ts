@@ -10,7 +10,7 @@ export const generateEngagementAi = createServerFn({ method: "POST" })
     z
       .object({
         id: z.string().uuid(),
-        mode: z.enum(["draft", "mentor", "role_test", "knowledge"]),
+        mode: z.enum(["draft", "mentor", "role_test", "role_review", "knowledge"]),
         question: z.string().trim().min(1).max(2000),
       })
       .parse(v),
@@ -25,7 +25,7 @@ export const generateEngagementAi = createServerFn({ method: "POST" })
     const r = record.data;
     const module = data.mode === "mentor" ? "calls" : r.module;
     const action =
-      data.mode === "mentor" || data.mode === "knowledge"
+      data.mode === "mentor" || data.mode === "knowledge" || data.mode === "role_review"
         ? "view"
         : data.mode === "role_test"
           ? "configure"
@@ -34,7 +34,7 @@ export const generateEngagementAi = createServerFn({ method: "POST" })
     if (permission.error || !permission.data)
       throw new Error("You do not have permission to use AI on this record.");
     if (
-      (data.mode === "role_test" && r.module !== "ai") ||
+      (["role_test","role_review"].includes(data.mode) && r.module !== "ai") ||
       (data.mode === "knowledge" && r.module !== "knowledge") ||
       (data.mode === "draft" &&
         !["inbox", "campaigns", "templates", "support", "retention"].includes(r.module)) ||
@@ -54,6 +54,15 @@ export const generateEngagementAi = createServerFn({ method: "POST" })
       .eq("is_demo", false)
       .limit(1000);
     if (evidence.error) throw new Error(evidence.error.message);
+    const roleModules: Record<string, string[]> = {
+      "AI-LIVE-LEADS": ["leads"],
+      "AI-LIVE-CUSTOMERS": ["customers", "leads", "tasks", "pipeline"],
+      "AI-LIVE-SUPPORT": ["support", "inbox", "tasks"],
+      "AI-LIVE-REVENUE": ["pipeline", "quotations", "orders"],
+    };
+    const reviewModules = roleModules[r.reference];
+    if (data.mode === "role_review" && (r.status !== "Active" || !reviewModules))
+      throw new Error("This AI role is unavailable for live review.");
     const now = Date.now();
     const approved = evidence.data.filter(
       (x) =>
@@ -72,18 +81,22 @@ export const generateEngagementAi = createServerFn({ method: "POST" })
         ? approved
         : data.mode === "role_test"
           ? [r, ...approved]
-          : [
+          : data.mode === "role_review"
+            ? [r, ...evidence.data.filter((item) => reviewModules?.includes(item.module))]
+            : [
               r,
               ...scoped,
               ...approved.filter((x) => detailsOf(x)["private_customer_data"] !== true),
             ];
     if (data.mode === "knowledge" && !approved.some((x) => x.id === r.id))
       throw new Error("Only approved, published, current knowledge may answer sample questions.");
-    const apiKey = process.env["LOVABLE_API_KEY"];
+    const direct = data.mode === "role_review";
+    const apiKey = direct ? process.env["OPENAI_API_KEY"] : process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("AI is not configured.");
     const { runEngagementAi } = await import("./ai/engagement-ai.server");
     const response = await runEngagementAi({
       apiKey,
+      direct,
       request: getRequest(),
       question: data.question,
       context: JSON.stringify(
@@ -92,10 +105,14 @@ export const generateEngagementAi = createServerFn({ method: "POST" })
           module: x.module,
           title: x.title,
           status: x.status,
-          details: x.details,
+          details: direct && x.id !== r.id
+            ? { amount: x.amount, next_action: x.next_action, due_at: x.due_at,
+                collected: detailsOf(x)["provider_confirmed"] === true && detailsOf(x)["verified_payment_status"] === "Paid" }
+            : x.details,
         })),
       ).slice(0, 100000),
       onBlocked: async (failure) => {
+        if (direct) return;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const result = await supabaseAdmin
           .from("command_ai_access")
