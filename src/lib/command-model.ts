@@ -5,7 +5,7 @@ export const navGroups = [
  ['Sales Operations', [['leads','Leads & Enquiries','Contact'],['customers','Customers (Customer360)','Users'],['pipeline','Sales Pipeline','ChartNoAxesCombined'],['tasks','Tasks & Follow-ups','ListTodo'],['appointments','Appointments','CalendarDays'],['quotations','Quotations & Proposals','FileText'],['orders','Orders & Payments','ShoppingBag'],['products','Products & Services','Package'],['approvals','Approvals','ShieldCheck']]],
  ['Communication', [['inbox','Unified Inbox','MessagesSquare'],['campaigns','Campaigns & Segments','Megaphone'],['outreach','Outreach','Send'],['templates','Message Templates','PanelsTopLeft'],['calls','Calls & Sales Mentor','Phone'],['social-media','Social Media','Share2']]],
  ['After-Sales Operations', [['support','Customer Support','Headphones'],['retention','Retention & Win-back','HeartHandshake']]],
- ['AI & Business Knowledge', [['ai','AI Roles & Controls','Sparkles'],['knowledge','Knowledge Centre','BookOpen']]],
+ ['AI & Business Knowledge', [['ai','AI Roles & Controls','Sparkles'],['ai-sales-agent','AI Sales Agent','Bot'],['knowledge','Knowledge Centre','BookOpen']]],
  ['Insights', [['revenue','Revenue Intelligence','TrendingUp'],['reports','Reports & Analytics','ChartColumn']]],
  ['Administration', [['integrations','Integrations','Plug'],['settings','Business Settings','Settings2'],['sales-rules','Sales Rules & Pipeline Configuration','Workflow'],['users','Users & Permissions','UserCog'],['import','Data Import & Management','Database'],['health','Usage & System Health','Activity'],['audit','Audit History','History']]],
 ] as const;

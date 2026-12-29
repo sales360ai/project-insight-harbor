@@ -18,11 +18,14 @@ const loadUsers = () =>
   import("@/components/command/users").then((m) => ({ default: m.UsersPage }));
 const loadGeneric = () =>
   import("@/components/command/records").then((m) => ({ default: m.ModulePage }));
+const loadSalesAgent = () =>
+  import("@/components/command/ai-sales-agent/page").then((m) => ({ default: m.AiSalesAgentPage }));
 const SalesPage = lazy(loadSales);
 const EngagementPage = lazy(loadEngagement);
 const AdminPage = lazy(loadAdmin);
 const UsersPage = lazy(loadUsers);
 const ModulePage = lazy(loadGeneric);
+const AiSalesAgentPage = lazy(loadSalesAgent);
 
 const demoOptions = queryOptions({
   queryKey: ["test-records"],
@@ -31,6 +34,7 @@ const demoOptions = queryOptions({
 });
 
 function loadModule(module: string) {
+  if (module === "ai-sales-agent") return loadSalesAgent();
   if (module === "users") return loadUsers();
   if (adminModules.some((key) => key === module)) return loadAdmin();
   if (engagementModules.some((key) => key === module)) return loadEngagement();
@@ -54,7 +58,9 @@ function ModuleRoute() {
   const { workspace } = useWorkspace();
   return (
     <Suspense fallback={<p role="status">Loading workspace…</p>}>
-      {module === "users" ? (
+      {module === "ai-sales-agent" ? (
+        <AiSalesAgentPage />
+      ) : module === "users" ? (
         <UsersPage />
       ) : workspace ? (
         <ModuleScreen module={module} q={q} records={workspace.records} test={false} />
