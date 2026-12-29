@@ -27,6 +27,8 @@ export function IntegrationsView({
   const [reason, setReason] = useState("");
   const save = useServerFn(saveConfiguration);
   const item = integrationCatalog.find((i) => i[0] === selected);
+  const providerName = (id: string, name: string) => (id === "rumik" ? "ElevenLabs" : name);
+  const selectedName = item ? providerName(item[0], item[1]) : undefined;
   const staff = test ? [] : records.filter((row) => !row.is_demo);
   const evidence: Record<string, { records: CommandRecord[]; state: string; flow: string }> = {
     whatsapp: {
@@ -40,6 +42,30 @@ export function IntegrationsView({
       ),
       state: "Website intake recorded",
       flow: "Website enquiry capture and staff review",
+    },
+    chat: {
+      records: staff.filter(
+        (row) => row.module === "inbox" && detailsOf(row)["channel"] === "Website chat",
+      ),
+      state: "Website chat recorded",
+      flow: "Website chat conversations in Unified Inbox",
+    },
+    email: {
+      records: staff.filter(
+        (row) => row.module === "inbox" && detailsOf(row)["channel"] === "Email",
+      ),
+      state: "Email conversations recorded",
+      flow: "Inbound email history in Unified Inbox",
+    },
+    rumik: {
+      records: staff.filter(
+        (row) =>
+          row.module === "calls" &&
+          row.source === "ElevenLabs" &&
+          detailsOf(row)["provider"] === "ElevenLabs",
+      ),
+      state: "ElevenLabs calls recorded",
+      flow: "Provider call records in Calls & Sales Mentor",
     },
     n8n: {
       records: staff.filter(
@@ -59,7 +85,7 @@ export function IntegrationsView({
       await save({
         data: {
           module: "integrations",
-          title: item?.[1] ?? "Connection settings",
+          title: selectedName ?? "Connection settings",
           payload: { provider: selected, ...values, status: "Not Connected" },
           reason,
         },
@@ -99,12 +125,18 @@ export function IntegrationsView({
                         : "No provider check"}
                 </span>
               </div>
-              <h2 className="text-sm font-semibold">{name}</h2>
+              <h2 className="text-sm font-semibold">{providerName(id, name)}</h2>
               <p className="mt-2 min-h-8 text-xs text-muted-foreground">{purpose}</p>
               <dl className="mt-5 space-y-2 text-xs">
                 <div className="flex justify-between gap-3">
                   <dt>Account / project</dt>
-                  <dd>{id === "supabase" ? "AI Commend Centre" : "Not configured"}</dd>
+                  <dd>
+                    {id === "supabase"
+                      ? "AI Commerce Command Centre"
+                      : hasEvidence
+                        ? "See operational records"
+                        : "Not verified"}
+                  </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt>Owner / environment</dt>
@@ -171,7 +203,7 @@ export function IntegrationsView({
         }}
       >
         <DialogContent className="max-h-[90dvh] max-w-2xl overflow-auto">
-          <DialogTitle>{item?.[1]}</DialogTitle>
+          <DialogTitle>{selectedName}</DialogTitle>
           <DialogDescription>Non-secret connection settings, Test environment</DialogDescription>
           <Tabs
             tabs={[
@@ -189,7 +221,11 @@ export function IntegrationsView({
           {tab === "History" ? (
             <div>
               {configs
-                .filter((c) => c.module === "integrations" && c.title === item?.[1])
+                .filter(
+                  (c) =>
+                    c.module === "integrations" &&
+                    (c.title === selectedName || c.title === item?.[1]),
+                )
                 .map((c) => (
                   <p className="border-b py-3 text-xs" key={c.id}>
                     Version {c.version}, {c.state}, {c.reason} ·{" "}
@@ -310,3 +346,4 @@ export function IntegrationsView({
     </>
   );
 }
+
