@@ -16,7 +16,7 @@ export const getWorkspace=createServerFn({method:'POST'}).middleware([requireSup
  const [profile,role]=await Promise.all([context.supabase.from('staff_profiles').select('*').eq('id',context.userId).maybeSingle(),context.supabase.from('command_user_roles').select('*').eq('user_id',context.userId)]);
  if(!profile.data?.active||!role.data?.length) throw new Error('Inactive account. Contact your administrator.');
  if(role.data.some(r=>r.role==='Super Admin')&&context.claims['aal']!=='aal2') throw new Error('Two-step verification required.');
- const [permissions,records,settings]=await Promise.all([context.supabase.from('command_permissions').select('*').in('role',role.data.map(r=>r.role)),context.supabase.from('command_records').select('*').order('created_at',{ascending:false}).limit(1000),context.supabase.from('command_settings').select('*').eq('id',1).single()]);
+ const [permissions,records,settings]=await Promise.all([context.supabase.from('command_permissions').select('*').in('role',role.data.map(r=>r.role)),context.supabase.from('command_records').select('*').eq('is_demo',false).order('created_at',{ascending:false}).limit(1000),context.supabase.from('command_settings').select('*').eq('id',1).single()]);
  if(records.error) throw new Error(records.error.message);
  return {profile:profile.data,roles:role.data,permissions:permissions.data??[],records:records.data??[],settings:settings.data};
 });
