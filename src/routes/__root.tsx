@@ -135,10 +135,10 @@ function WorkspaceAdvisor() {
   const path = useLocation({ select: (location) => location.pathname });
   const inside = path.startsWith("/modules/") ||
     ["/", "/dashboard", "/profile", "/outreach", "/social-media"].includes(path);
-  if (!inside || !user || !workspace || workspace.profile.id !== user.id) return null;
+  if (!inside || !user) return null;
   return (
     <Suspense fallback={null}>
-      <SalesAdvisor key={user.id} staffName={workspace.profile.full_name}/>
+      <SalesAdvisor key={user.id} staffName={workspace?.profile.full_name ?? "Staff"}/>
     </Suspense>
   );
 }
