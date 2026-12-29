@@ -13,7 +13,7 @@ export interface InboundStore {
   pending(excludeId: string, limit: number): Promise<EventRow[]>;
   ingest(events: InboundEvent[]): Promise<IngestFailure | null>;
   savedMediaText?(media: InboundMedia): Promise<string | null>;
-  replyToStaffGreeting?(event: InboundEvent): Promise<void>;
+  replyToStaffGreeting?(event: InboundEvent): Promise<void | string>;
 }
 type WaitUntil = (task: Promise<void>) => void;
 type Deps = { secret: string | undefined; store: InboundStore; sleep?: (ms: number) => Promise<void>; waitUntil?: WaitUntil | undefined };
@@ -49,8 +49,11 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
   }
   const { analyseWhatsAppMedia, shouldReplyToProcessedMedia } = await import("./whatsapp-media.server");
   const events: { event: InboundEvent; media?: InboundMedia }[] = plan.events.map((event) => ({ event }));
+  let replyDiagnostic: string | null = null;
   const reply = async (event: InboundEvent) => {
-    if (shouldReplyToProcessedMedia(event)) await store.replyToStaffGreeting?.(event).catch(() => log({ kind: "staff_reply_error" }));
+    if (!shouldReplyToProcessedMedia(event)) return;
+    const diagnostic = await store.replyToStaffGreeting?.(event).catch(() => log({ kind: "staff_reply_error" }));
+    if (typeof diagnostic === "string") replyDiagnostic = diagnostic;
   };
   let accepted = 0;
   for (const media of plan.media ?? []) {
@@ -101,7 +104,7 @@ export async function processRow(store: InboundStore, row: EventRow, sleep: (ms:
     }
   }
   const outcome = accepted + rejected === 0 ? "no_text_messages" : rejected === 0 ? "ingested" : accepted === 0 ? "rejected" : "partly_rejected";
-  await done(outcome, category);
+  await done(outcome, category ?? replyDiagnostic);
   log({ kind: "messages", accepted, rejected, unsupported: plan.unsupported, invalid: plan.invalid, ...(category ? { category } : {}) });
 }
 
@@ -299,6 +302,9 @@ export async function databaseStore(): Promise<InboundStore> {
       if (urgentTask) {
         const state = await requestUrgentStaffCall(urgentTask, process.env["ELEVENLABS_STAFF_ALERT_API_KEY"], db.rpc.bind(db));
         log({ kind: "urgent_staff_call", state });
+      }
+      if (result.state === "accepted" && event.text.startsWith("[WhatsApp voice note]\n")) {
+        return result.format === "text" ? (result.voiceFailure ?? "voice_text_fallback") : "reply_" + result.format;
       }
     },
   };

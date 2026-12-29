@@ -136,26 +136,46 @@ export async function replyToStaffGreeting(
     if (automationAllowed && !(await automationAllowed(event))) return { state: "rejected" as const, scope };
     const voiceReply = event.text.startsWith("[WhatsApp voice note]\n") && customerTurn;
     const media = voiceReply ? await import("./whatsapp-media.server") : null;
-    const mediaId = media ? await media.makeWhatsAppAudioReply(reply, env, fetcher) : null;
-    if (automationAllowed && !(await automationAllowed(event))) return { state: "rejected" as const, scope };
     const recipient = { messaging_product: "whatsapp", to: event.from.slice(1) };
-    const audioTransport = mediaId && media ? media.whatsappMediaTransport(env, "messages", true) : null;
-    let res = audioTransport
-      ? await fetcher(audioTransport.url, {
-          method: "POST", headers: audioTransport.headers, redirect: "error", signal: AbortSignal.timeout(6000),
-          body: JSON.stringify({ ...recipient, type: "audio", audio: { id: mediaId, voice: true } }),
-        })
-      : await send({ ...recipient, type: "text", text: { body: reply } }, 6000);
-    let format = audioTransport ? "voice" as const : "text" as const;
-    if (audioTransport && res.status >= 400 && res.status < 500) {
-      res = await send({ ...recipient, type: "text", text: { body: reply } }, 6000);
-      format = "text";
+    let format: "voice" | "audio" | "text" = "text";
+    let voiceFailure: string | undefined;
+    let res: Response | undefined;
+    if (media) {
+      const transport = media.whatsappMediaTransport(env, "messages", true);
+      for (const encoding of ["opus", "mp3"] as const) {
+        const attachment = await media.makeWhatsAppAudioReply(reply, env, fetcher, encoding);
+        if ("error" in attachment) {
+          voiceFailure = attachment.error;
+          if (attachment.error === "speech_not_configured") break;
+          continue;
+        }
+        if (automationAllowed && !(await automationAllowed(event))) return { state: "rejected" as const, scope };
+        const response = await fetcher(transport.url, {
+          method: "POST", headers: transport.headers, redirect: "error", signal: AbortSignal.timeout(10000),
+          body: JSON.stringify({ ...recipient, type: "audio", audio: { id: attachment.id, ...(attachment.voice ? { voice: true } : {}) } }),
+        });
+        if (response.status === 400 || response.status === 415) {
+          voiceFailure = "audio_send_http_" + response.status;
+          await response.body?.cancel().catch(() => {});
+          continue;
+        }
+        if (response.status >= 400 && response.status < 500) {
+          voiceFailure = "audio_send_http_" + response.status;
+          await response.body?.cancel().catch(() => {});
+          break;
+        }
+        res = response;
+        format = attachment.voice ? "voice" : "audio";
+        break;
+      }
     }
+    if (automationAllowed && !(await automationAllowed(event))) return { state: "rejected" as const, scope };
+    res ??= await send({ ...recipient, type: "text", text: { body: reply } }, 6000);
     if (!res.ok) return { state: res.status >= 500 ? "unconfirmed" : "rejected", scope } as const;
     const body = await res.json();
     const messageId = body?.messages?.[0]?.id;
     return typeof messageId === "string" && /^wamid\.[\w.+=/-]{4,490}$/.test(messageId)
-      ? { state: "accepted" as const, messageId, reply, scope, format }
+      ? { state: "accepted" as const, messageId, reply, scope, format, voiceFailure }
       : { state: "unconfirmed" as const, scope };
   } catch {
     // A timeout can occur after acceptance. Do not resend.

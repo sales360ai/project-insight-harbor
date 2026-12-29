@@ -119,31 +119,38 @@ export function whatsappMediaTransport(env: Env, operation: "media" | "messages"
 }
 
 export async function makeWhatsAppAudioReply(
-  reply: string, env: Env, fetcher: typeof fetch = fetch,
-): Promise<string | null> {
+  reply: string, env: Env, fetcher: typeof fetch = fetch, format: "opus" | "mp3" = "opus",
+): Promise<{ id: string; voice: boolean } | { error: string }> {
   const key = env["OPENAI_API_KEY"];
-  if (!key || !env["LOVABLE_API_KEY"] || !env["WHATSAPP_API_KEY"]) return null;
+  if (!key) return { error: "speech_not_configured" };
+  let stage = "speech";
   try {
     const audio = await fetcher("https://api.openai.com/v1/audio/speech", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: "alloy", input: "I’m Riya, Sales360’s AI assistant. " + reply, response_format: "opus" }),
+      body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: "alloy", input: "I’m Riya, Sales360’s AI assistant. " + reply, response_format: format }),
       redirect: "error", signal: AbortSignal.timeout(18000),
     });
-    if (!audio.ok) return null;
+    if (!audio.ok) return { error: "speech_http_" + audio.status };
     const buffer = await audio.arrayBuffer();
     const header = new TextDecoder().decode(buffer.slice(0, 64));
-    if (!header.startsWith("OggS") || !header.includes("OpusHead") || buffer.byteLength > 512 * 1024) return null;
+    const voice = format === "opus";
+    if (voice && (!header.startsWith("OggS") || !header.includes("OpusHead"))) return { error: "speech_invalid_opus" };
+    if (!buffer.byteLength || buffer.byteLength > (voice ? 512 * 1024 : maxBytes)) return { error: "speech_size" };
+    if (!voice && !header.startsWith("ID3") && new Uint8Array(buffer)[0] !== 0xff) return { error: "speech_invalid_mp3" };
+    const mime = voice ? "audio/ogg" : "audio/mpeg";
     const form = new FormData();
     form.set("messaging_product", "whatsapp");
-    form.set("type", "audio/ogg");
-    form.set("file", new Blob([buffer], { type: "audio/ogg" }), "riya-reply.ogg");
+    form.set("type", mime);
+    form.set("file", new Blob([buffer], { type: mime }), voice ? "riya-reply.ogg" : "riya-reply.mp3");
     const transport = whatsappMediaTransport(env, "media");
+    stage = "upload";
     const upload = await fetcher(transport.url, {
       method:"POST", headers:transport.headers,
       body:form, redirect:"error", signal:AbortSignal.timeout(10000),
     });
-    if (!upload.ok) return null;
-    const result = await upload.json() as { id?: string };
-    return typeof result.id === "string" && /^\d{5,32}$/.test(result.id) ? result.id : null;
-  } catch { return null; }
+    if (!upload.ok) return { error: "upload_http_" + upload.status };
+    const result = await upload.json() as { id?: string; data?: { id?: string } };
+    const id = result.id ?? result.data?.id;
+    return typeof id === "string" && /^\d{5,32}$/.test(id) ? { id, voice } : { error: "upload_missing_media_id" };
+  } catch { return { error: stage + "_network" }; }
 }
