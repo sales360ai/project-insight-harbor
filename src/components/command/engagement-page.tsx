@@ -130,7 +130,7 @@ export function EngagementPage({
     test || workspace?.permissions.some((p) => p.module === module && p.actions.includes(a));
   const ai = useEngagementAi(test);
   const base = current.filter(
-    (r) => r.module === module && (module !== "ai" || detailsOf(r)["purpose"]),
+    (r) => r.module === module && (module !== "ai" || (detailsOf(r)["purpose"] && (test || !r.is_demo))),
   );
   const callTab = module === "calls" && (callTabs as readonly string[]).includes(tab);
   const savedTestCalls = module === "calls" && !test ? base.filter(isSavedTestRecording) : [];

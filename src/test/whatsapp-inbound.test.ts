@@ -43,6 +43,20 @@ function memory(failures: (IngestFailure | null)[] = []) {
 const transient: IngestFailure = { transient: true, category: "network" };
 
 describe("WhatsApp receiver", () => {
+
+  it("recognizes verified voice notes and captioned images without dropping their message IDs", () => {
+    const from = "919000000001";
+    const timestamp = "1766300000";
+    const result = planDelivery("whatsapp.message", wrap({ messages: [
+      { from, timestamp, type: "audio", id: "wamid.FIXTUREVOICE", audio: { id: "123456", mime_type: "audio/ogg; codecs=opus" } },
+      { from, timestamp, type: "image", id: "wamid.FIXTUREIMAGE", image: { id: "234567", mime_type: "image/jpeg", caption: "Please quote for this" } },
+    ] }));
+    expect(result).toMatchObject({ kind: "messages", invalid: 0, unsupported: 0, media: [
+      { kind: "audio", id: "123456", message_id: "wamid.FIXTUREVOICE" },
+      { kind: "image", id: "234567", message_id: "wamid.FIXTUREIMAGE", caption: "Please quote for this" },
+    ] });
+  });
+
   it("acknowledges after storing and keeps a slow reply alive with the Worker hook", async () => {
     const m = memory();
     const tasks: Promise<void>[] = [];
