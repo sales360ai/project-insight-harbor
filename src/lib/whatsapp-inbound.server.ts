@@ -293,7 +293,9 @@ export async function databaseStore(): Promise<InboundStore> {
       const saved = result.scope === "customer" ? await db.rpc("command_record_whatsapp_customer_reply", {
         ...record, _reply_text: result.state === "accepted" ? result.reply : null,
       }) : await db.rpc("command_record_whatsapp_staff_greeting", record);
-      log({ kind: "whatsapp_reply", state: result.state, scope: result.scope, saved: !saved.error && saved.data === true });
+      log({ kind: "whatsapp_reply", state: result.state, scope: result.scope,
+        ...(result.state === "accepted" ? { format: result.format } : {}),
+        saved: !saved.error && saved.data === true });
       if (urgentTask) {
         const state = await requestUrgentStaffCall(urgentTask, process.env["ELEVENLABS_STAFF_ALERT_API_KEY"], db.rpc.bind(db));
         log({ kind: "urgent_staff_call", state });

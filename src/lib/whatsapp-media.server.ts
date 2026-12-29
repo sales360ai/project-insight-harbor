@@ -126,16 +126,17 @@ export async function makeWhatsAppAudioReply(
   try {
     const audio = await fetcher("https://api.openai.com/v1/audio/speech", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: "alloy", input: "I’m Riya, Sales360’s AI assistant. " + reply, response_format: "mp3" }),
+      body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: "alloy", input: "I’m Riya, Sales360’s AI assistant. " + reply, response_format: "opus" }),
       redirect: "error", signal: AbortSignal.timeout(18000),
     });
-    if (!audio.ok || !audio.headers.get("content-type")?.startsWith("audio/")) return null;
+    if (!audio.ok) return null;
     const buffer = await audio.arrayBuffer();
-    if (!buffer.byteLength || buffer.byteLength > maxBytes) return null;
+    const header = new TextDecoder().decode(buffer.slice(0, 64));
+    if (!header.startsWith("OggS") || !header.includes("OpusHead") || buffer.byteLength > 512 * 1024) return null;
     const form = new FormData();
     form.set("messaging_product", "whatsapp");
-    form.set("type", "audio/mpeg");
-    form.set("file", new Blob([buffer], { type: "audio/mpeg" }), "riya-reply.mp3");
+    form.set("type", "audio/ogg");
+    form.set("file", new Blob([buffer], { type: "audio/ogg" }), "riya-reply.ogg");
     const transport = whatsappMediaTransport(env, "media");
     const upload = await fetcher(transport.url, {
       method:"POST", headers:transport.headers,

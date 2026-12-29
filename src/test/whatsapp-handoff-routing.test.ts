@@ -9,6 +9,35 @@ import {
 } from "@/lib/whatsapp-staff-alert.server";
 
 describe("explicit WhatsApp handoff", () => {
+  it("uploads Ogg Opus and explicitly sends a WhatsApp voice message", async () => {
+    const now = Date.now();
+    const event: InboundEvent = {
+      type: "text", phone_number_id: WHATSAPP_PHONE_NUMBER_ID, message_id: "wamid.voicefixture",
+      from: "+919000000000", name: "Fixture", text: "[WhatsApp voice note]\nCan we schedule a consultation?",
+      timestamp: String(Math.floor(now / 1000)),
+    };
+    const send = vi.fn<typeof fetch>().mockImplementation(async (url) => {
+      if (String(url).endsWith("/audio/speech"))
+        return new Response("OggS" + "\0".repeat(24) + "OpusHead");
+      if (String(url).endsWith("/media")) return Response.json({ id: "123456" });
+      return Response.json({ messages: [{ id: "wamid.voiceout" }] });
+    });
+    const result = await replyToStaffGreeting(event, {
+      LOVABLE_API_KEY: "fixture", WHATSAPP_API_KEY: "fixture", OPENAI_API_KEY: "fixture",
+      WHATSAPP_GRAPH_ACCESS_TOKEN: "fixture",
+      N8N_RIYA_PILOT_URL: "https://n8n-mw1q.srv1084415.hstgr.cloud/webhook/sales360-riya-whatsapp-pilot",
+      N8N_RIYA_PILOT_KEY: "fixture",
+    }, async () => false, send, now, async () => "ENQ-FIXTURE",
+    async () => ({ enquiry_reference: "ENQ-FIXTURE", history: [] }), async () => true, async () => true);
+    expect(result).toMatchObject({ state: "accepted", format: "voice" });
+    expect(JSON.parse(String(send.mock.calls[1]?.[1]?.body))).toMatchObject({ response_format: "opus" });
+    const form = send.mock.calls[2]?.[1]?.body as FormData;
+    expect(form.get("file")).toMatchObject({ name: "riya-reply.ogg", type: "audio/ogg" });
+    expect(JSON.parse(String(send.mock.calls[3]?.[1]?.body))).toMatchObject({
+      type: "audio", audio: { id: "123456", voice: true },
+    });
+  });
+
   it.each([
     ["Can you call me right now?", "call_now"],
     ["I want to speak with someone immediately.", "call_now"],

@@ -143,16 +143,19 @@ export async function replyToStaffGreeting(
     let res = audioTransport
       ? await fetcher(audioTransport.url, {
           method: "POST", headers: audioTransport.headers, redirect: "error", signal: AbortSignal.timeout(6000),
-          body: JSON.stringify({ ...recipient, type: "audio", audio: { id: mediaId } }),
+          body: JSON.stringify({ ...recipient, type: "audio", audio: { id: mediaId, voice: true } }),
         })
       : await send({ ...recipient, type: "text", text: { body: reply } }, 6000);
-    if (mediaId && res.status >= 400 && res.status < 500)
+    let format = audioTransport ? "voice" as const : "text" as const;
+    if (audioTransport && res.status >= 400 && res.status < 500) {
       res = await send({ ...recipient, type: "text", text: { body: reply } }, 6000);
+      format = "text";
+    }
     if (!res.ok) return { state: res.status >= 500 ? "unconfirmed" : "rejected", scope } as const;
     const body = await res.json();
     const messageId = body?.messages?.[0]?.id;
     return typeof messageId === "string" && /^wamid\.[\w.+=/-]{4,490}$/.test(messageId)
-      ? { state: "accepted" as const, messageId, reply, scope }
+      ? { state: "accepted" as const, messageId, reply, scope, format }
       : { state: "unconfirmed" as const, scope };
   } catch {
     // A timeout can occur after acceptance. Do not resend.
