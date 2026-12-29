@@ -351,8 +351,8 @@ export function AiSalesAgentPage() {
           </span>
         </div>
         <Tabs value={tab} onValueChange={setTab} className="min-w-0">
-          <div className="overflow-x-auto pb-1">
-            <TabsList className="h-auto min-w-max gap-1 rounded-xl bg-card p-1">
+        <div className="pb-1">
+          <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1 rounded-xl bg-card p-1">
               {tabs.map((label) => (
                 <TabsTrigger
                   value={label}
