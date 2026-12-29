@@ -31,7 +31,7 @@ describe("Sales Advisor presentation", () => {
     const launcher = screen.getByRole("button", { name: "Open Sales Advisor" });
     expect(launcher.querySelector("img")).toHaveAttribute(
       "src",
-      expect.stringContaining("sales-advisor-orb.jpg"),
+      expect.stringContaining("sales-advisor-orb.png"),
     );
     fireEvent.click(launcher);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();

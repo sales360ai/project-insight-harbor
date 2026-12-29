@@ -4,28 +4,66 @@
   right: max(1.125rem, env(safe-area-inset-right));
   bottom: max(1.125rem, env(safe-area-inset-bottom));
   display: grid;
-  width: 4rem;
-  height: 4rem;
-  padding: 0.18rem;
+  width: 4.4rem;
+  height: 4.4rem;
+  padding: 0;
   place-items: center;
   cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--primary) 65%, white);
+  border: 0;
   border-radius: 50%;
   color: var(--primary-foreground);
-  background: var(--primary-grad);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--primary) 38%, transparent), 0 0 0 5px color-mix(in srgb, var(--primary) 9%, transparent);
-  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
+  background: transparent;
+  box-shadow: none;
+  transition: transform 260ms var(--ease);
+}
+/* multi-hue glow that lives behind the transparent orb */
+.advisor-launcher::before {
+  content: "";
+  position: absolute;
+  inset: -22%;
+  z-index: -1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--primary) 62%, transparent) 0%, transparent 60%),
+    radial-gradient(circle at 68% 40%, color-mix(in srgb, var(--ai) 55%, transparent) 0%, transparent 58%),
+    radial-gradient(circle at 50% 76%, color-mix(in srgb, #f472b6 48%, transparent) 0%, transparent 56%);
+  filter: blur(16px) saturate(125%);
+  opacity: 0.5;
+  transition: opacity 320ms var(--ease), transform 420ms var(--ease), filter 320ms var(--ease);
 }
 .advisor-launcher:hover {
-  transform: translateY(-2px) scale(1.025);
-  box-shadow: 0 16px 38px color-mix(in srgb, var(--primary) 46%, transparent), 0 0 0 7px color-mix(in srgb, var(--primary) 11%, transparent);
+  transform: translateY(-3px);
+}
+.advisor-launcher:hover::before {
+  opacity: 0.95;
+  filter: blur(20px) saturate(150%);
+  animation: advisor-glow-breathe 2.4s ease-in-out infinite;
+}
+.advisor-launcher:active {
+  transform: translateY(-1px) scale(0.97);
+}
+@keyframes advisor-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(1.16) rotate(6deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.3) rotate(12deg);
+  }
 }
 .advisor-launcher-orb {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 16px color-mix(in srgb, var(--primary) 26%, transparent));
+  transition: transform 320ms var(--ease), filter 320ms var(--ease);
+}
+.advisor-launcher:hover .advisor-launcher-orb {
+  transform: scale(1.08) rotate(-5deg);
+  filter: drop-shadow(0 10px 26px color-mix(in srgb, var(--primary) 42%, transparent));
 }
 .advisor-launcher-status {
   position: absolute;
@@ -105,22 +143,35 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 15%, transparent);
 }
 .advisor-avatar {
+  position: relative;
+  isolation: isolate;
   flex: 0 0 auto;
   display: grid;
   width: 2.6rem;
   height: 2.6rem;
-  padding: 0.1rem;
+  padding: 0;
   place-items: center;
   border-radius: 50%;
-  background: var(--primary-grad);
-  box-shadow: 0 5px 16px color-mix(in srgb, var(--primary) 30%, transparent);
+  background: transparent;
+  box-shadow: none;
+}
+.advisor-avatar::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: -1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--primary) 55%, transparent) 0%, transparent 62%),
+    radial-gradient(circle at 66% 70%, color-mix(in srgb, var(--ai) 45%, transparent) 0%, transparent 58%);
+  filter: blur(8px);
+  opacity: 0.62;
 }
 .advisor-avatar-image {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .advisor-icon-button {
   display: grid;
@@ -364,10 +415,9 @@
   width: 4.75rem;
   height: 4.75rem;
   margin-bottom: 0.9rem;
-  border: 1px solid var(--advisor-line);
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 12px 30px color-mix(in srgb, var(--primary) 22%, transparent);
+  object-fit: contain;
+  filter: drop-shadow(0 12px 26px color-mix(in srgb, var(--primary) 30%, transparent))
+    drop-shadow(0 0 18px color-mix(in srgb, var(--ai) 26%, transparent));
 }
 .advisor-chat-empty h3 {
   margin: 0;
@@ -449,9 +499,8 @@
   flex: 0 0 auto;
   width: 1.85rem;
   height: 1.85rem;
-  border: 1px solid var(--advisor-line);
-  border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--primary) 26%, transparent));
 }
 .advisor-answer {
   flex: 1;
@@ -615,10 +664,9 @@
   display: block;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--advisor-line);
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 18px 40px color-mix(in srgb, var(--primary) 28%, transparent);
+  object-fit: contain;
+  filter: drop-shadow(0 18px 34px color-mix(in srgb, var(--primary) 32%, transparent))
+    drop-shadow(0 0 26px color-mix(in srgb, var(--ai) 30%, transparent));
 }
 .advisor-voice-icon > span {
   position: absolute;
@@ -710,10 +758,13 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .advisor-launcher,
+  .advisor-launcher::before,
+  .advisor-launcher-orb,
   .advisor-mode,
   .advisor-icon-button,
   .advisor-list-item {
     transition: none;
+    animation: none;
   }
   .advisor-typing-dots i {
     animation: none;

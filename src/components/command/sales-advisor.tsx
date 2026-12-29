@@ -14,7 +14,7 @@ import {
   Star,
   X,
 } from "lucide-react";
-import advisorOrb from "@/assets/sales-advisor-orb.jpg.asset.json";
+import advisorOrb from "@/assets/sales-advisor-orb.png.asset.json";
 import { askSalesAdvisor } from "@/lib/sales-advisor.functions";
 import {
   advisorNumber,
