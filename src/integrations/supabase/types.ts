@@ -989,6 +989,10 @@ export type Database = {
         }
         Returns: string
       }
+      command_claim_whatsapp_template_job: {
+        Args: { _id: string; _token: string }
+        Returns: Json
+      }
       command_complete_whatsapp_meera_callback: {
         Args: { _call: string; _conversation: string }
         Returns: boolean
@@ -1027,6 +1031,10 @@ export type Database = {
       command_finish_whatsapp_staff_message: {
         Args: { _provider: string; _request: string; _state: string }
         Returns: boolean
+      }
+      command_finish_whatsapp_template_job: {
+        Args: { _error: string; _id: string; _provider: string; _state: string }
+        Returns: undefined
       }
       command_get_brevo_internal_report_job: {
         Args: Record<PropertyKey, never>
@@ -1108,6 +1116,21 @@ export type Database = {
         }
         Returns: Json
       }
+      command_queue_whatsapp_template: {
+        Args: {
+          _body: string
+          _category: string
+          _due: string
+          _id: string
+          _language: string
+          _name: string
+          _parameters: Json
+          _request: string
+          _selected?: string[]
+          _staff: string
+        }
+        Returns: number
+      }
       command_quote_action: {
         Args: { _action: string; _id: string }
         Returns: string
@@ -1119,6 +1142,16 @@ export type Database = {
       command_read_live_call_transcript: {
         Args: { _id: string }
         Returns: string
+      }
+      command_read_whatsapp_template_jobs: {
+        Args: { _ids: string[] }
+        Returns: {
+          body: string
+          due_at: string
+          id: string
+          source_id: string
+          status: string
+        }[]
       }
       command_record_brevo_internal: {
         Args: {
