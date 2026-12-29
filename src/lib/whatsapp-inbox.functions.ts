@@ -170,6 +170,7 @@ export const sendWhatsAppInboxMessage = createServerFn({ method: "POST" })
       "X-Connection-Api-Key": connectionKey,
     };
     const gateway = "https://connector-gateway.lovable.dev/whatsapp";
+    const { whatsappMediaTransport } = await import("./whatsapp-media.server");
     const payload: Record<string, unknown> = { type: "text", text: { body: data.text } };
     let preview = data.text;
     let marketing = false;
@@ -237,9 +238,10 @@ export const sendWhatsAppInboxMessage = createServerFn({ method: "POST" })
         form.set("messaging_product", "whatsapp");
         form.set("type", data.file.type.split(";")[0] ?? "application/octet-stream");
         form.set("file", data.file.slice(0, data.file.size, data.file.type.split(";")[0]), data.file.name);
-        const upload = await fetch(`${gateway}/media`, {
+        const transport = whatsappMediaTransport(process.env, "media");
+        const upload = await fetch(transport.url, {
           method: "POST",
-          headers,
+          headers: transport.headers,
           body: form,
           redirect: "error",
           signal: AbortSignal.timeout(15000),
@@ -261,9 +263,12 @@ export const sendWhatsAppInboxMessage = createServerFn({ method: "POST" })
           },
         });
       }
-      const response = await fetch(`${gateway}/messages`, {
+      const send = data.file ? whatsappMediaTransport(process.env, "messages", true) : {
+        url: `${gateway}/messages`, headers: { ...headers, "Content-Type": "application/json" },
+      };
+      const response = await fetch(send.url, {
         method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: send.headers,
         body: JSON.stringify({ messaging_product: "whatsapp", to: recipient.slice(1), ...payload }),
         redirect: "error",
         signal: AbortSignal.timeout(12000),

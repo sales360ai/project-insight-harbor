@@ -134,10 +134,20 @@ export async function replyToStaffGreeting(
     }
     if (reply === null) return { state: "rejected" as const, scope };
     if (automationAllowed && !(await automationAllowed(event))) return { state: "rejected" as const, scope };
-    const res = await send({
-        messaging_product: "whatsapp", to: event.from.slice(1), type: "text",
-        text: { body: reply },
-    }, 6000);
+    const voiceReply = event.text.startsWith("[WhatsApp voice note]\n") && customerTurn;
+    const media = voiceReply ? await import("./whatsapp-media.server") : null;
+    const mediaId = media ? await media.makeWhatsAppAudioReply(reply, env, fetcher) : null;
+    if (automationAllowed && !(await automationAllowed(event))) return { state: "rejected" as const, scope };
+    const recipient = { messaging_product: "whatsapp", to: event.from.slice(1) };
+    const audioTransport = mediaId && media ? media.whatsappMediaTransport(env, "messages", true) : null;
+    let res = audioTransport
+      ? await fetcher(audioTransport.url, {
+          method: "POST", headers: audioTransport.headers, redirect: "error", signal: AbortSignal.timeout(6000),
+          body: JSON.stringify({ ...recipient, type: "audio", audio: { id: mediaId } }),
+        })
+      : await send({ ...recipient, type: "text", text: { body: reply } }, 6000);
+    if (mediaId && res.status >= 400 && res.status < 500)
+      res = await send({ ...recipient, type: "text", text: { body: reply } }, 6000);
     if (!res.ok) return { state: res.status >= 500 ? "unconfirmed" : "rejected", scope } as const;
     const body = await res.json();
     const messageId = body?.messages?.[0]?.id;

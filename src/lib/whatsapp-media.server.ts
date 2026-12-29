@@ -1,4 +1,4 @@
-import type { InboundEvent, InboundMedia } from "./whatsapp-inbound";
+import { WHATSAPP_PHONE_NUMBER_ID, type InboundEvent, type InboundMedia } from "./whatsapp-inbound";
 
 const maxBytes = 5 * 1024 * 1024;
 const formats: Record<string, string> = {
@@ -95,10 +95,54 @@ export async function analyseWhatsAppMedia(media: InboundMedia, env: Env): Promi
   }
   return {
     ...message, type: "text",
-    text: [kind === "audio" ? "[WhatsApp voice note]" : "[WhatsApp image]", base, interpretation ? interpretation.slice(0, 8500) : mediaError].filter(Boolean).join("\n"),
+    text: [kind === "audio" ? "[WhatsApp voice note]" : "[WhatsApp image]", base, interpretation ? interpretation.slice(0, Math.max(0, 3950 - (base?.length ?? 0))) : mediaError].filter(Boolean).join("\n"),
   };
 }
 
 export function shouldReplyToProcessedMedia(event: InboundEvent) {
   return !event.text.endsWith(mediaError);
+}
+
+export function whatsappMediaTransport(env: Env, operation: "media" | "messages", json = false) {
+  const token = env["WHATSAPP_GRAPH_ACCESS_TOKEN"];
+  const version = env["WHATSAPP_GRAPH_VERSION"] ?? "v25.0";
+  return {
+    url: token
+      ? `https://graph.facebook.com/${version}/${WHATSAPP_PHONE_NUMBER_ID}/${operation}`
+      : `https://connector-gateway.lovable.dev/whatsapp/${operation}`,
+    headers: new Headers({
+      Authorization: `Bearer ${token ?? env["LOVABLE_API_KEY"] ?? ""}`,
+      ...(!token ? { "X-Connection-Api-Key": env["WHATSAPP_API_KEY"] ?? "" } : {}),
+      ...(json ? { "Content-Type": "application/json" } : {}),
+    }),
+  };
+}
+
+export async function makeWhatsAppAudioReply(
+  reply: string, env: Env, fetcher: typeof fetch = fetch,
+): Promise<string | null> {
+  const key = env["OPENAI_API_KEY"];
+  if (!key || !env["LOVABLE_API_KEY"] || !env["WHATSAPP_API_KEY"]) return null;
+  try {
+    const audio = await fetcher("https://api.openai.com/v1/audio/speech", {
+      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: "alloy", input: "I’m Riya, Sales360’s AI assistant. " + reply, response_format: "mp3" }),
+      redirect: "error", signal: AbortSignal.timeout(18000),
+    });
+    if (!audio.ok || !audio.headers.get("content-type")?.startsWith("audio/")) return null;
+    const buffer = await audio.arrayBuffer();
+    if (!buffer.byteLength || buffer.byteLength > maxBytes) return null;
+    const form = new FormData();
+    form.set("messaging_product", "whatsapp");
+    form.set("type", "audio/mpeg");
+    form.set("file", new Blob([buffer], { type: "audio/mpeg" }), "riya-reply.mp3");
+    const transport = whatsappMediaTransport(env, "media");
+    const upload = await fetcher(transport.url, {
+      method:"POST", headers:transport.headers,
+      body:form, redirect:"error", signal:AbortSignal.timeout(10000),
+    });
+    if (!upload.ok) return null;
+    const result = await upload.json() as { id?: string };
+    return typeof result.id === "string" && /^\d{5,32}$/.test(result.id) ? result.id : null;
+  } catch { return null; }
 }

@@ -123,6 +123,61 @@ export async function handleWhatsAppWebhook(request: Request, { secret, store, s
   return Response.json({ ok: true });
 }
 
+export function verifyMetaChallenge(request: Request) {
+  const token = process.env["WHATSAPP_META_VERIFY_TOKEN"];
+  const query = new URL(request.url).searchParams;
+  const challenge = query.get("hub.challenge");
+  if (!token || query.get("hub.mode") !== "subscribe" ||
+    query.get("hub.verify_token") !== token || !challenge || !/^\d{1,32}$/.test(challenge)) {
+    return new Response("Forbidden", { status: 403 });
+  }
+  return new Response(challenge, { headers: { "Content-Type": "text/plain" } });
+}
+
+export async function receiveMetaWhatsAppMedia(request: Request, waitUntil?: WaitUntil) {
+  const secret = process.env["WHATSAPP_META_APP_SECRET"];
+  const rawSignature = request.headers.get("x-hub-signature-256") ?? "";
+  if (!secret || !/^sha256=[a-fA-F0-9]{64}$/.test(rawSignature))
+    return new Response("Unauthorized", { status: 401 });
+  if (Number(request.headers.get("content-length") ?? 0) > 1024 * 1024)
+    return new Response("Too large", { status: 413 });
+  const raw = await request.arrayBuffer();
+  if (raw.byteLength > 1024 * 1024) return new Response("Too large", { status: 413 });
+  const bytes = Uint8Array.from(rawSignature.slice(7).match(/../g) ?? [], (part) => parseInt(part,16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  if (!await crypto.subtle.verify("HMAC", key, bytes, raw))
+    return new Response("Unauthorized", { status: 401 });
+  let payload: { object?: string; entry?: { id?: string; changes?: { field?: string; value?: { messages?: { type?: string }[] } }[] }[] };
+  try { payload = JSON.parse(new TextDecoder().decode(raw)); }
+  catch { return new Response("Bad request", { status: 400 }); }
+  if (payload?.object !== "whatsapp_business_account" || !Array.isArray(payload.entry))
+    return Response.json({ok:true});
+  const store = await databaseStore();
+  const pending: EventRow[] = [];
+  const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))].map((value) => value.toString(16).padStart(2,"0")).join("");
+  try {
+    for (const [entryIndex, entry] of payload.entry.entries()) {
+      for (const [changeIndex, change] of (entry.changes ?? []).entries()) {
+        if (change.field !== "messages" || !Array.isArray(change.value?.messages)) continue;
+        const messages = change.value.messages.filter((message) => message.type === "audio" || message.type === "image");
+        if (!messages.length) continue;
+        const mediaPayload = { object: payload.object, entry: [{ id: entry.id, changes: [{ field:"messages", value:{ ...change.value, messages } }] }] };
+        if (planDelivery("whatsapp.message",mediaPayload).kind !== "messages") continue;
+        const saved = await store.save(`meta-media-${digest}-${entryIndex}-${changeIndex}`, "whatsapp.message",mediaPayload);
+        if (!saved.row.processed_at && saved.row.attempts < MAX_ATTEMPTS) pending.push(saved.row);
+      }
+    }
+  } catch { return new Response("Storage unavailable", { status: 503 }); }
+  if (pending.length) {
+    const processMedia = async () => {
+      for (const row of pending) await processRow(store,row).catch(() => log({kind:"media_processing_error"}));
+    };
+    if (waitUntil) waitUntil(processMedia());
+    else await processMedia();
+  }
+  return Response.json({ok:true});
+}
+
 export async function receiveWhatsAppWebhook(request: Request, waitUntil?: WaitUntil) {
   return handleWhatsAppWebhook(request, {
     secret: process.env["WHATSAPP_API_KEY"], store: await databaseStore(), waitUntil,
