@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  getWhatsAppTemplateDelivery,
+  scheduleWhatsAppFollowUp,
+} from "@/lib/whatsapp-template-delivery.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { FileText, Mic, Paperclip, Pause, Play, Send, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,6 +40,17 @@ export function WhatsAppChat({
   const takeover = useServerFn(takeOverWhatsApp);
   const send = useServerFn(sendWhatsAppInboxMessage);
   const list = useServerFn(listProviderTemplates);
+  const schedule = useServerFn(scheduleWhatsAppFollowUp);
+  const readDelivery = useServerFn(getWhatsAppTemplateDelivery);
+  const [followUpAt, setFollowUpAt] = useState("");
+  const recent = [...new Set([id, ...members.map((record) => record.id)])].slice(0, 200);
+  const delivery = useQuery({
+    queryKey: ["whatsapp-follow-up-delivery", recent],
+    queryFn: () => readDelivery({ data: { ids: recent } }),
+    enabled: connected,
+    refetchInterval: 15000,
+    retry: false,
+  });
   const [thread, setThread] = useState<Awaited<ReturnType<typeof read>>>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -82,7 +98,18 @@ export function WhatsAppChat({
     };
   }, [connected, id]);
 
-  const messages: InboxMessage[] = thread?.messages ?? orderedWhatsAppMessages(members, []);
+  const scheduled: InboxMessage[] = (delivery.data ?? []).map((job) => ({
+    id: job.id,
+    direction: "Outbound",
+    text: job.body,
+    timestamp: job.due_at,
+    delivery: job.status,
+    author: "Scheduled follow-up",
+  }));
+  const messages = [
+    ...(thread?.messages ?? orderedWhatsAppMessages(members, [])),
+    ...scheduled,
+  ].sort((first, second) => Date.parse(first.timestamp) - Date.parse(second.timestamp));
   const last = messages.at(-1)?.id;
   useEffect(() => {
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
@@ -135,6 +162,28 @@ export function WhatsAppChat({
       }[result.state],
     );
     setThread(await read({ data: { id } }));
+  }
+
+  async function scheduleCurrent() {
+    if (!template?.language || !followUpAt || !preview || preview.missing.length) return;
+    const time = new Date(followUpAt);
+    const result = await schedule({
+      data: {
+        id,
+        request: crypto.randomUUID(),
+        name: template.name,
+        language: template.language,
+        due: time.toISOString(),
+        values: variables,
+      },
+    });
+    setNotice(
+      result.queued
+        ? "Follow-up scheduled. Its delivery status will appear in this chat."
+        : "This follow-up was already scheduled.",
+    );
+    setFollowUpAt("");
+    await delivery.refetch();
   }
 
   async function startRecording() {
@@ -393,6 +442,27 @@ export function WhatsAppChat({
               {busy ? "Please wait…" : "Send"}
             </Button>
           </div>
+          {template && paused && canSend && (
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="text-sm">
+                Send later
+                <input
+                  className="ml-2 rounded-md border bg-background p-2"
+                  type="datetime-local"
+                  value={followUpAt}
+                  onChange={(event) => setFollowUpAt(event.target.value)}
+                />
+              </label>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!ready || !followUpAt || !preview || preview.missing.length > 0}
+                onClick={() => void execute(scheduleCurrent)}
+              >
+                Schedule follow-up
+              </Button>
+            </div>
+          )}
           {notice && (
             <p role="status" className="text-sm">
               {notice}

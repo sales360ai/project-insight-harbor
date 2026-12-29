@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { listOutreachProspects, saveOutreachProspects, matchOutreachUpload, outreachBrevoResults, outreachBroadcastResults, previewOutreachAudience, saveOutreachDraft, type BrevoTestResult, type BroadcastTestResult } from "@/lib/outreach.functions";
+import { WhatsAppCampaignDelivery } from "./whatsapp-campaign-delivery";
 import { useProviderTemplates } from "./template-message";
 import { requestEngagementApproval } from "@/lib/engagement.functions";
 import { prospectImportRows, columnLabel, draftIdKeeper, mappedRow, mappingFields, mappingProblem, readPreview, readUploadMatch, rowOutcomeLabel, savedAudienceIds, staffChannels, staffCustomers, staffDrafts, suggestMapping, toUploadTable, uploadPreview, waTemplateError, UPLOAD_MAX_BYTES, type ColumnMapping, type StaffOutreachChannel, type UploadChannel, type UploadMatch, type UploadPreview, type UploadTable } from "@/lib/outreach-model";
@@ -586,7 +587,7 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
                 {savedChannel && audience && <Button size="sm" variant="outline" disabled={sp?.busy === true} onClick={() => previewSaved(c.id, savedChannel, audience.ids)}>{sp?.busy ? "Checking audience…" : "Preview saved audience"}</Button>}
                 {canRequest && <Button size="sm" variant="outline" disabled={busy === c.id} onClick={() => requestApproval(c.id)}><Send /> Request internal approval</Button>}
               </div>
-              {canRequest && <p className="mt-2 text-xs text-muted-foreground">Approval stages a Test run only. Nothing is sent.</p>}
+              {canRequest && <p className="mt-2 text-xs text-muted-foreground">{savedChannel === "WhatsApp" ? "After approval, review and queue the live send separately." : "Approval stages a Test run only. Nothing is sent."}</p>}
               {sp?.error && <p role="alert" className="mt-2 text-xs text-danger">{sp.error}</p>}
               {sp?.data && (
                 <div role="status" className="mt-2 rounded-md border bg-secondary p-3 text-xs">
@@ -596,11 +597,16 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
                 </div>
               )}
               {dryRun && <BroadcastDryRun r={dryRun} />}
+              {savedChannel === "WhatsApp" && state === "Approved" && tpl &&
+                typeof tpl["name"] === "string" && typeof tpl["language"] === "string" && (
+                  <WhatsAppCampaignDelivery id={c.id} name={tpl["name"]} language={tpl["language"]}
+                    audienceSize={audience?.ids?.length ?? 0} />
+                )}
               {pilot && <BrevoStaffTest r={pilot} />}
             </article>
           );
         })}
-        <p className="text-xs text-muted-foreground">Test drafts only. No email, WhatsApp or SMS is sent from this page.</p>
+        <p className="text-xs text-muted-foreground">Email and SMS here use the existing test workflow. Approved WhatsApp campaigns can be sent live after review.</p>
       </div>
     </section>
   );

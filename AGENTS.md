@@ -28,7 +28,7 @@
 - Sales record pop-ups use module-specific presentation sections and a fixed identity header above an internal scroll area; shared action handlers remain in SalesDetail to preserve permissions and workflow behavior.
 - Social Media walkthrough state stays local to the mounted page and uses no operational record or permission domain; sample analytics are separate from simulated channel activity, and live text requires an existing direct OpenAI connection.
 - Social Media uses authenticated active-staff/AAL2-checked functions and a separate direct OpenAI Responses helper for structured drafts and cited research; only verified dated search sources appear as current topics, avoiding fabricated popularity or changes to operational AI calls.
-- Outreach (/outreach) is a browser-local demo workspace like Social Media: prospects, segments and campaigns stay separate from leads/customers and sending is simulated until email/WhatsApp integrations exist.
+- Signed-in WhatsApp outreach sends only from an approved campaign with an explicitly selected audience. The delivery worker verifies the approval snapshot, current customer permission and current provider template before each send.
 - Calls tabs are assigned by `callCategory` in src/lib/engagement-model.ts from trusted provider metadata only (one home per call); Brevo staff-test results are read once per batch via the caller-scoped read-only view in outreach.functions.ts, never in demo mode.
 
 - Text-fit and spacing rules are shared in the "Layout and text-fit pass" block of src/styles.css (wrapping, grid min-width, metric/table/label/sidebar/footer rules); fix overflow there first, and give every `.panel` its own padding class, so pages stay consistent.
@@ -36,7 +36,7 @@
 - Live social status comes only from src/lib/social-connect.functions.ts (server-side Zernio key/profile, profile-filtered labels, admin+AAL2 to start OAuth, approved-origin return URL); reference links stay demo-only and return-URL flags are never trusted.
 - Signed-in Outreach prospects live only in command_outreach_prospects; writes only via definer RPC command_import_outreach_prospects_test, never customer/campaign rows.
 - Inbound WhatsApp arrives only at src/routes/api/public/whatsapp/webhook.ts: verify, store in whatsapp_webhook_events, then process from that row; nothing is sent.
-- Provider templates are read only via src/lib/message-templates.server.ts; follow-ups go through recordTemplateTest into insert-only command_template_messages, never a send endpoint.
+- Provider templates are read via src/lib/message-templates.server.ts. Live manual sends use Unified Inbox and scheduled template sends use the private WhatsApp delivery queue. Provider webhooks determine final delivery.
 - Imported quotation/proposal files live in private bucket command-sales-documents; src/lib/sales-import.functions.ts derives the record reference from uploader, file hash, customer and kind so retries never duplicate; contents are never parsed.
 - Bulk reference content is loaded by idempotent scripts in supabase/seed keyed on stable references that skip staff-edited rows; never from app code.
 - Internal Sales Head calls are saved only by the signed receiver src/routes/api/public/elevenlabs/staff-call.ts through the exact-agent service routine: audit fields and a short summary, never a recording, caller number or customer link; the dedicated-number approval path in staff-voice.server.ts has no handoff and releases one lead status once.
