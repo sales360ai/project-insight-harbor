@@ -3,6 +3,23 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 type Assignment = { staffId: string; phone: string };
+export const meeraFollowupMode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.boolean().nullable().parse(input))
+  .handler(async ({ context, data }): Promise<boolean> => {
+    const { data: admin } = await context.supabase.rpc("command_is_admin");
+    if (!admin || context.claims["aal"] !== "aal2")
+      throw new Error("Admin two-step verification is required.");
+    const { deliveryRpc } = await import("./whatsapp-template-delivery.server");
+    const result = await deliveryRpc<boolean>(
+      "command_meera_followup_mode",
+      data === null ? {} : { _automatic: data },
+    );
+    if (result.error || typeof result.data !== "boolean")
+      throw new Error("Could not read or save the callback follow-up mode.");
+    return result.data;
+  });
+
 export const handoffAssignment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
