@@ -11,7 +11,62 @@ import { roles, moduleNames } from "@/lib/command-model";
 import { UserPlus, ShieldCheck, Check, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Tabs } from "./admin-common";
-import { checkHandoffVoiceRoutes, handoffAssignment, verifyStaffCallbackCall } from "@/lib/handoff-notifications.functions";
+import { checkHandoffVoiceRoutes, handoffAssignment, meeraFollowupMode, verifyStaffCallbackCall } from "@/lib/handoff-notifications.functions";
+
+function CallbackFollowupMode() {
+  const saveMode = useServerFn(meeraFollowupMode);
+  const mode = useQuery({
+    queryKey: ["meera-followup-mode"],
+    queryFn: () => saveMode({ data: null }),
+    retry: false,
+  });
+  const [automatic, setAutomatic] = useState<boolean>();
+  const [saving, setSaving] = useState(false);
+  return (
+    <section className="space-y-3 border-t pt-4">
+      <h3 className="font-semibold">WhatsApp follow-up after Meera’s callbacks</h3>
+      <p className="text-sm text-muted-foreground">
+        Manual mode leaves follow-up with staff. Automatic mode sends one reply after a completed
+        callback when the customer explicitly asks for WhatsApp, has given messaging permission, and
+        the WhatsApp conversation is still open.
+      </p>
+      {mode.isError && <p role="alert" className="text-sm text-destructive">{mode.error.message}</p>}
+      <label className="block text-sm">
+        Follow-up mode
+        <select
+          className="form-input mt-1"
+          value={(automatic ?? mode.data) ? "automatic" : "manual"}
+          disabled={mode.isPending || mode.isError || saving}
+          onChange={(event) => setAutomatic(event.target.value === "automatic")}
+        >
+          <option value="manual">Manual</option>
+          <option value="automatic">Automatic when the customer requests it</option>
+        </select>
+      </label>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={automatic === undefined || automatic === mode.data || saving || mode.isError}
+        onClick={async () => {
+          if (automatic === undefined) return;
+          setSaving(true);
+          try {
+            await saveMode({ data: automatic });
+            await mode.refetch();
+            setAutomatic(undefined);
+            toast.success("Callback follow-up mode saved.");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Could not save follow-up mode.");
+          } finally {
+            setSaving(false);
+          }
+        }}
+      >
+        Save follow-up mode
+      </Button>
+    </section>
+  );
+}
 
 function HandoffAssignment({
   profiles,
@@ -123,6 +178,7 @@ function HandoffAssignment({
           onClick={() => void runCallCheck("status")}>Check test call result</Button>
       </div>
       {testMessage && <p role="status" className="text-sm">{testMessage}</p>}
+      <CallbackFollowupMode />
     </form>
   );
 }
