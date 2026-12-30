@@ -1,7 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-const job = z.object({ id: z.string().uuid(), token: z.string().uuid() });
+const job = z.object({
+  id: z.string().uuid(),
+  token: z.string().uuid(),
+  kind: z.enum(["website-ack", "website-ack-status"]).optional(),
+});
 
 export const Route = createFileRoute("/api/public/whatsapp/dispatch")({
   server: {
@@ -14,6 +18,15 @@ export const Route = createFileRoute("/api/public/whatsapp/dispatch")({
         try {
           const parsed = job.safeParse(JSON.parse(raw));
           if (!parsed.success) return new Response(null, { status: 400 });
+          if (parsed.data.kind) {
+            const { dispatchWebsiteAcknowledgement, reconcileWebsiteEmailAcknowledgement } =
+              await import("@/lib/website-ack-delivery.server");
+            const handle =
+              parsed.data.kind === "website-ack"
+                ? dispatchWebsiteAcknowledgement
+                : reconcileWebsiteEmailAcknowledgement;
+            return await handle(parsed.data.id, parsed.data.token);
+          }
           const { dispatchWhatsAppTemplate } =
             await import("@/lib/whatsapp-template-delivery.server");
           return await dispatchWhatsAppTemplate(parsed.data.id, parsed.data.token);
