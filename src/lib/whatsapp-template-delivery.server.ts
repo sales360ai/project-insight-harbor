@@ -41,6 +41,63 @@ type Job = {
   parameters: Record<string, string>;
 };
 
+export async function dispatchMeeraWhatsAppFollowup(id: string, token: string) {
+  const claim = await deliveryRpc<{ recipient: string; reference: string }>(
+    "command_claim_meera_whatsapp_followup",
+    { _id: id, _token: token },
+  );
+  if (claim.error) return new Response(null, { status: 503 });
+  if (!claim.data) return new Response(null, { status: 204 });
+
+  const gatewayKey = process.env["LOVABLE_API_KEY"];
+  const connectionKey = process.env["WHATSAPP_API_KEY"];
+  let state = "blocked";
+  let providerId: string | null = null;
+  if (gatewayKey && connectionKey) {
+    state = "unconfirmed";
+    try {
+      const response = await fetch("https://connector-gateway.lovable.dev/whatsapp/messages", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${gatewayKey}`,
+          "X-Connection-Api-Key": connectionKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: claim.data.recipient.slice(1),
+          type: "text",
+          text: {
+            body: `Thanks for speaking with Meera from Sales360. Here’s the WhatsApp follow-up you requested for enquiry ${claim.data.reference}. Reply here with any questions or if you’d like to arrange the next step.`,
+          },
+        }),
+        redirect: "error",
+        signal: AbortSignal.timeout(12000),
+      });
+      const payload = await response.json().catch(() => null);
+      const messageId = payload?.messages?.[0]?.id;
+      if (
+        response.ok &&
+        typeof messageId === "string" &&
+        /^wamid\.[\w.+=/-]{4,490}$/.test(messageId)
+      ) {
+        state = "accepted";
+        providerId = messageId;
+      } else if (response.status >= 400 && response.status < 500) {
+        state = "rejected";
+      }
+    } catch {
+      // An uncertain send is recorded once. Dispatching again could duplicate it.
+    }
+  }
+  const saved = await deliveryRpc("command_finish_meera_whatsapp_followup", {
+    _id: id,
+    _state: state,
+    _provider: providerId,
+  });
+  return new Response(null, { status: saved.error ? 503 : 204 });
+}
+
 export async function sendApprovedWhatsAppTemplate(
   recipient: string,
   template: ProviderTemplate,
