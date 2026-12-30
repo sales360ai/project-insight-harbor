@@ -306,6 +306,7 @@ export async function databaseStore(): Promise<InboundStore> {
       if (result.state === "accepted" && event.text.startsWith("[WhatsApp voice note]\n")) {
         return result.format === "text" ? (result.voiceFailure ?? "voice_text_fallback") : "reply_" + result.format;
       }
+      return undefined;
     },
   };
 }
