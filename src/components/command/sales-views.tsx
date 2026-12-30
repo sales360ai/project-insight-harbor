@@ -72,7 +72,7 @@ export function AppointmentCalendar({
   const list = day
     ? (byDay.get(day) ?? [])
     : [...rows].sort((a, b) => (a.due_at ?? "9").localeCompare(b.due_at ?? "9"));
-  const current = rows.find((r) => r.id === picked) ?? list[0] ?? monthRows[0];
+  const current = list.find((r) => r.id === picked) ?? list[0];
   const today = dayKey(new Date());
   const label = new Date(view.year, view.month, 1).toLocaleDateString("en-IN", {
     month: "long",
@@ -401,7 +401,7 @@ export function TaskBoard({
                     >
                       <div className="mb-2 flex flex-wrap items-center gap-1.5">
                         {priority && (
-                          <span className={`task-chip ${priorityTone(priority)}`}>{priority}</span>
+                          <span className={["High","Urgent","Critical"].includes(priority) ? "command-high-priority" : "task-chip "+priorityTone(priority)}>{priority}</span>
                         )}
                         {text(d["task_type"], "") && (
                           <span className="task-chip">{text(d["task_type"])}</span>

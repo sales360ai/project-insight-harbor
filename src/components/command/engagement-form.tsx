@@ -11,6 +11,8 @@ import {
   channels,
   segments,
   knowledgeCategories,
+  knowledgeSources,
+  knowledgeTargets,
   type EngagementModule,
 } from "@/lib/engagement-model";
 import { saveEngagement, attachKnowledgeFile } from "@/lib/engagement.functions";
@@ -25,6 +27,7 @@ export type EngagementSeed = {
   customer?: CommandRecord | undefined;
   related?: CommandRecord | undefined;
   status?: string | undefined;
+  catalogue?: boolean;
 };
 export function EngagementForm({
   seed,
@@ -61,10 +64,17 @@ export function EngagementForm({
   );
   const [d, setD] = useState<Record<string, unknown>>({
     ...(r ? detailsOf(r) : {}),
+    ...(!r && seed.module === "knowledge" ? { source_type: "Manual entry" } : {}),
     channel: r ? (detailsOf(r)["channel"] ?? "Email") : "Email",
     timezone: "Asia/Kolkata",
   });
   const [file, setFile] = useState<File | null>(null);
+  const knowledge = seed.module === "knowledge";
+  const catalogue = seed.catalogue || d["catalogue_kind"] !== undefined;
+  const sourceType = d["source_type"] ?? "Manual entry";
+  const targetAgents = Array.isArray(d["target_agents"]) ? d["target_agents"] : [];
+  const sourceLink = sourceType === "Website" || sourceType === "Landing page";
+  const sourceFile = ["Document", "Image", "Catalogue"].includes(String(sourceType));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const save = useServerFn(saveEngagement);
@@ -87,6 +97,10 @@ export function EngagementForm({
       setError("The file must be 20 MB or smaller.");
       return;
     }
+    if (knowledge && sourceFile && !file && !r && !savedId) {
+      setError("Choose a source file.");
+      return;
+    }
     setBusy(true);
     try {
       const result = await save({
@@ -98,7 +112,7 @@ export function EngagementForm({
           related_record_id: related || null,
           assigned_to: owner || null,
           status,
-          details: d,
+          details: catalogue ? { ...d, catalogue_kind: d["catalogue_kind"] ?? "Service" } : d,
         },
       });
       setSavedId(result.id);
@@ -184,8 +198,10 @@ export function EngagementForm({
             className="form-input mt-2"
             type={type}
             maxLength={1000}
+            min={type === "number" ? 0 : undefined}
+            step={type === "number" ? "0.01" : undefined}
             value={type === "datetime-local" ? formatted.slice(0, 16) : formatted}
-            onChange={(e) => put(k, e.target.value)}
+            onChange={(e) => put(k, type === "number" ? (e.target.value ? e.target.valueAsNumber : undefined) : e.target.value)}
           />
         )}
       </label>
@@ -200,7 +216,7 @@ export function EngagementForm({
     >
       <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
         <DialogTitle>
-          {r ? "Edit" : "New"} {moduleNames[seed.module]}
+          {catalogue ? (r ? "Edit product or service" : "Add product or service") : knowledge && !r ? "Submit knowledge" : `${r ? "Edit" : "New"} ${moduleNames[seed.module]}`}
         </DialogTitle>
         <DialogDescription>
           {test
@@ -210,7 +226,7 @@ export function EngagementForm({
         <form onSubmit={submit} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-xs sm:col-span-2">
-              Title
+              {catalogue ? "Product or service name" : knowledge ? "Knowledge title" : "Title"}
               <input
                 className="form-input mt-2"
                 required
@@ -292,7 +308,32 @@ export function EngagementForm({
                 )}
               </select>
             </label>
-            {(engagementFields[seed.module] ?? []).map(([k, l, t]) => field(k, l, t))}
+            {knowledge && <>
+              <label className="text-xs">Source type
+                <select className="form-input mt-2" value={String(sourceType)} onChange={e=>{setFile(null);put("source_type",e.target.value);}}>
+                  {knowledgeSources.map(source=><option key={source}>{source}</option>)}
+                </select>
+              </label>
+              {sourceLink && field("source", "Source URL", "url")}
+              {catalogue && <>
+                <label className="text-xs">Type
+                  <select className="form-input mt-2" value={String(d["catalogue_kind"] ?? "Service")} onChange={e=>put("catalogue_kind",e.target.value)}>
+                    <option>Service</option><option>Product</option>
+                  </select>
+                </label>
+                {field("catalogue_price", "Reference price (INR)", "number")}
+              </>}
+              <fieldset className="rounded-md border p-3 sm:col-span-2">
+                <legend className="px-1 text-xs font-semibold">Assign knowledge to agents</legend>
+                <div className="flex flex-wrap gap-4">
+                  {knowledgeTargets.map(agent=><label key={agent} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={targetAgents.includes(agent)} onChange={e=>put("target_agents",e.target.checked?[...targetAgents,agent]:targetAgents.filter(value=>value!==agent))}/>{agent}
+                  </label>)}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">Assignments are saved with the source. Agent sync is pending.</p>
+              </fieldset>
+            </>}
+            {(engagementFields[seed.module] ?? []).filter(([key])=>!knowledge||key!=="source"||!d["source_type"]&&!sourceLink).map(([k, l, t]) => field(k, catalogue&&k==="content"?"Description and service details":l, t))}
             {field("notes", "Internal notes — never sent to customers", "textarea")}
             {field(
               "decision_reason",
@@ -300,7 +341,7 @@ export function EngagementForm({
               "textarea",
             )}
           </div>
-          {seed.module === "knowledge" && (
+          {knowledge && (sourceFile || !!r && d["source_type"] === undefined) && (
             <label className="block border-y py-4 text-xs">
               <span className="mb-3 flex items-center gap-2">
                 <Upload size={15} />

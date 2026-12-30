@@ -138,6 +138,8 @@ export const engagementFields: Record<string, EngagementField[]> = {
     ["review_date", "Expiry / review date", "date"],
   ],
 };
+export const knowledgeSources = ["Manual entry", "Pasted text", "Website", "Landing page", "Document", "Image", "Catalogue"] as const;
+export const knowledgeTargets = ["Meera", "Internal Sales Advisor", "Riya", "Follow-up Agent"] as const;
 export const blockedEvidence = [
   "messages",
   "provider_status",

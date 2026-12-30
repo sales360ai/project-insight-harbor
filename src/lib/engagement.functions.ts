@@ -8,6 +8,8 @@ import {
   eligibility,
   personalize,
   segmentCustomers,
+  knowledgeSources,
+  knowledgeTargets,
 } from "./engagement-model";
 import { detailsOf, text } from "./sales-model";
 import type { Json } from "@/integrations/supabase/types";
@@ -88,6 +90,20 @@ export const saveEngagement = createServerFn({ method: "POST" })
       safe[k] = JSON.parse(JSON.stringify(v)) as Json;
     }
     const merged = { ...(old ? detailsOf(old) : {}), ...safe };
+    if (data.module === "knowledge") {
+      const metadata = z.object({
+        source_type: z.enum(knowledgeSources).optional(),
+        target_agents: z.array(z.enum(knowledgeTargets)).max(knowledgeTargets.length).optional(),
+        catalogue_kind: z.enum(["Product", "Service"]).optional(),
+        catalogue_price: z.number().finite().nonnegative().optional(),
+      }).parse(data.details);
+      Object.assign(merged, metadata);
+      if (metadata.source_type === "Website" || metadata.source_type === "Landing page") {
+        const source = String(merged["source"] ?? "").trim();
+        if (!z.string().url().safeParse(source).success || !/^https?:\/\//i.test(source))
+          throw new Error("Enter a valid website or landing page link.");
+      }
+    }
     validateEngagement(
       data.module,
       data.status,

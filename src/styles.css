@@ -511,3 +511,8 @@ input[type=date], input[type=datetime-local] { min-width:0; }
 .auth-track > form { min-width:0; padding:4px; transition:opacity 260ms var(--ease); }
 .auth-track > form[inert] { opacity:0; }
 .auth-headline { font-family:var(--font-display); letter-spacing:-0.03em; line-height:1; font-weight:800; font-size:clamp(40px,7vw,88px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .command-page-enter { animation: card-in 220ms var(--ease) both; }
+}
+.command-high-priority { display: inline-flex; border-radius: 999px; background: #b91c1c; color: white; padding: 0.15rem 0.55rem; font-weight: 650; }

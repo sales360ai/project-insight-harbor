@@ -13,9 +13,14 @@ export const moduleNames: Record<string,string> = Object.fromEntries(navGroups.f
 export const roles = ['Super Admin','Sales/Operations User','Knowledge Contributor','Reporting Viewer'] as const;
 export const securityDefaults = { invitationDays:7, sessionMinutes:30, maxLoginAttempts:5, lockoutMinutes:15 };
 export function isLinkExpired(createdAt:string, days=securityDefaults.invitationDays, now=Date.now()) { return now > new Date(createdAt).getTime()+days*86400000; }
-export function filterRecords(records:CommandRecord[], filters:{period:string;owner:string;source:string;status:string;search?:string}, now=Date.now()) {
+export function filterRecords(records:CommandRecord[], filters:{period:string;owner:string;source:string;status:string;search?:string;dateFrom?:string;dateTo?:string}, now=Date.now()) {
  const days = filters.period==='Today'?1:filters.period==='Last 7 days'?7:filters.period==='Last 30 days'?30:Infinity;
- return records.filter(r=>new Date(r.created_at).getTime()>=now-days*86400000 && (filters.owner==='All people'||r.owner_name===filters.owner)&&(filters.source==='All sources'||r.source===filters.source)&&(filters.status==='All statuses'||r.status===filters.status)&&(!filters.search||[r.title,r.reference,r.company,r.customer_key].join(' ').toLowerCase().includes(filters.search.toLowerCase())));
+ const calendarDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+ return records.filter(r=>{
+ const date = new Date(r.created_at);
+ const day = filters.period === "Custom date range" ? calendarDate.format(date) : "";
+ return (filters.period === "Custom date range" ? (!filters.dateFrom || day >= filters.dateFrom) && (!filters.dateTo || day <= filters.dateTo) : date.getTime() >= now-days*86400000) && (filters.owner==='All people'||r.owner_name===filters.owner)&&(filters.source==='All sources'||r.source===filters.source)&&(filters.status==='All statuses'||r.status===filters.status)&&(!filters.search||[r.title,r.reference,r.company,r.customer_key].join(' ').toLowerCase().includes(filters.search.toLowerCase()));
+ });
 }
 export function summarize(records:CommandRecord[]) {
  const enquiries=records.filter(r=>r.module==='leads'); const opps=records.filter(r=>r.module==='pipeline');

@@ -101,6 +101,7 @@ export function OutreachPage() {
               <input className={`${input} mt-2`} value={importSegment} placeholder="For example Trade fair 2026" onChange={(e) => setImportSegment(e.target.value)} />
             </label>
             <Button onClick={() => file.current?.click()}><Upload /> Import CSV or Excel</Button>
+            {signedIn && <Button variant="outline" onClick={() => setTab("Campaigns")}><Plus /> Add existing customers to a campaign</Button>}
           </div>
           <p className="text-xs text-muted-foreground">After you choose a file you pick which column holds the name, email, phone (with +country code), company, segment and permission. Permission must say yes to be contacted; blank or unclear stays Unknown. Importing again keeps existing prospects and their opt-outs.{workspace ? " Signed in, confirming saves to the Test prospect list only: prospects are kept apart from customers and campaign audiences, and a yes in the file is not applied, so permission stays Unknown unless the file says opted out." : ""}</p>
           {workspace && storeError && <p role="alert" className="flex flex-wrap items-center gap-3 rounded-md border bg-danger-soft p-4 text-sm text-danger"><span className="min-w-0 flex-1">{storeError}</span><Button size="sm" variant="outline" disabled={loadingStore} onClick={() => void loadSaved()}>Try again</Button></p>}
@@ -390,7 +391,8 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
   const [name, setName] = useState("");
   const [channel, setChannel] = useState<StaffOutreachChannel>("Email");
   const ch: StaffOutreachChannel = kind === "Newsletter" ? "Email" : channel;
-  const [mode, setMode] = useState<"all" | "selected" | "upload">("all");
+  const [mode, setMode] = useState<"all" | "selected" | "upload">("selected");
+  const [customerSearch, setCustomerSearch] = useState("");
   const [upload, setUpload] = useState<UploadState | null>(null);
   const [listFile, setListFile] = useState<UploadFile | null>(null);
   const [fileError, setFileError] = useState("");
@@ -496,8 +498,8 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
         <label className="block text-sm font-semibold">Audience
           <select className={`${input} mt-2`} value={mode} onChange={(e) => setMode(e.target.value as "all" | "selected" | "upload")}>
             <option value="all">All permitted Test customers ({customers.length})</option>
-            <option value="selected">Selected customers</option>
-            {canUpload && <option value="upload">Upload customer list</option>}
+            <option value="selected">Add existing customers manually</option>
+            {canUpload && <option value="upload">Import CSV or Excel</option>}
           </select>
         </label>
         {mode === "upload" && canUpload && (
@@ -522,7 +524,9 @@ function StaffOutreach({ kind, records }: { kind: OutreachKind; records: Command
         )}
         {mode === "selected" && (
           <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-3 text-sm">
-            {customers.map((c) => (
+            <input className={input} aria-label="Search existing customers" placeholder="Search name or reference" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/>
+            <p className="text-xs text-muted-foreground">{picked.length} selected</p>
+            {customers.filter(c=>[c.title,c.reference,c.company].join(" ").toLowerCase().includes(customerSearch.trim().toLowerCase())).map((c) => (
               <label key={c.id} className="flex min-h-11 items-center gap-2 [overflow-wrap:anywhere]">
                 <input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} />
                 {c.title} <span className="text-xs text-muted-foreground">{c.reference}</span>

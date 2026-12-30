@@ -36,6 +36,7 @@ import {
 import { getWorkspace } from "@/lib/command.functions";
 import { EngagementForm, type EngagementSeed } from "./engagement-form";
 import { EngagementInbox } from "./engagement-inbox";
+import { subscribeInboxChanges } from "./subscribe-inbox-changes";
 import { EngagementDetail } from "./engagement-detail";
 import { SalesForm, type SalesFormSeed } from "./sales-form";
 import { SalesDetail } from "./sales-detail";
@@ -98,8 +99,13 @@ export function EngagementPage({
     }
     let active = true;
     let loading = false;
+    let refreshPending = false;
     const refreshInbox = async () => {
-      if (document.hidden || loading) return;
+      if (!active || document.hidden) return;
+      if (loading) {
+        refreshPending = true;
+        return;
+      }
       loading = true;
       try {
         const workspace = await refreshRef.current();
@@ -108,13 +114,19 @@ export function EngagementPage({
         // Keep the last authenticated inbox during a temporary connection failure.
       } finally {
         loading = false;
+        if (refreshPending) {
+          refreshPending = false;
+          void refreshInbox();
+        }
       }
     };
     void refreshInbox();
-    const timer = window.setInterval(() => void refreshInbox(), 8000);
+    const unsubscribe = subscribeInboxChanges("inbox-list", refreshInbox);
+    const timer = window.setInterval(() => void refreshInbox(), 15000);
     document.addEventListener("visibilitychange", refreshInbox);
     return () => {
       active = false;
+      unsubscribe();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshInbox);
     };
@@ -658,8 +670,8 @@ export function EngagementPage({
                                   }}
                                 >
                                   <td className="min-w-52">
-                                    <span className="text-primary">{r.reference}</span>
-                                    <p className="mt-2 font-medium">{r.title}</p>
+                                    <p className="font-medium">{module === "calls" && (!r.title.trim() || r.title.trim() === r.reference) ? (c?.title ? `Call with ${c.title}` : `${callCategory(r) === STAFF_CALL_TAB ? "Internal sales advisor" : "Customer"} call`) : r.title}</p>
+                                    <span className="text-xs text-muted-foreground">{r.reference}</span>
                                   </td>
                                   <td className="min-w-40">
                                     {module === "knowledge" ? (

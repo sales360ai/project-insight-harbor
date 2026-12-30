@@ -7,6 +7,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { FileText, Mic, Paperclip, Pause, Play, Send, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { subscribeInboxChanges } from "./subscribe-inbox-changes";
 import type { CommandRecord } from "@/lib/command-model";
 import { listProviderTemplates } from "@/lib/message-templates.functions";
 import { renderTemplate, type ProviderTemplate } from "@/lib/message-templates-model";
@@ -70,7 +71,15 @@ export function WhatsAppChat({
   useEffect(() => {
     if (!connected) return;
     let active = true;
+    let loading = false;
+    let refreshPending = false;
     const refresh = async () => {
+      if (!active || document.hidden) return;
+      if (loading) {
+        refreshPending = true;
+        return;
+      }
+      loading = true;
       try {
         const result = await readRef.current({ data: { id } });
         if (active) {
@@ -80,14 +89,22 @@ export function WhatsAppChat({
       } catch (cause) {
         if (active)
           setError(cause instanceof Error ? cause.message : "Could not load WhatsApp history.");
+      } finally {
+        loading = false;
+        if (refreshPending) {
+          refreshPending = false;
+          void refresh();
+        }
       }
     };
     void refresh();
+    const unsubscribe = subscribeInboxChanges("whatsapp-thread", refresh);
     const poll = window.setInterval(() => {
       if (!document.hidden) void refresh();
     }, 12000);
     return () => {
       active = false;
+      unsubscribe();
       window.clearInterval(poll);
       const current = recorder.current;
       if (current?.state === "recording") {

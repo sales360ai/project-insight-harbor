@@ -422,7 +422,7 @@ export function EngagementInbox({
                           className={`chat-bubble max-w-[90%] sm:max-w-[80%] ${outbound ? "out" : "in"}`}
                         >
                           <p className="mb-2 text-xs font-semibold text-muted-foreground">
-                            {outbound ? "Staff / outbound, Test sample" : "Customer / inbound"}
+                            {outbound ? (test ? "Staff / outbound, Test sample" : "Staff / outbound") : "Customer / inbound"}
                           </p>
                           <p className="whitespace-pre-wrap break-words text-xs leading-6">
                             {text(m["text"])}
