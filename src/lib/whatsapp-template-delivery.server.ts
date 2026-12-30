@@ -41,6 +41,54 @@ type Job = {
   parameters: Record<string, string>;
 };
 
+export async function sendApprovedWhatsAppTemplate(
+  recipient: string,
+  template: ProviderTemplate,
+  values: Record<string, string>,
+) {
+  const gatewayKey = process.env["LOVABLE_API_KEY"];
+  const connectionKey = process.env["WHATSAPP_API_KEY"];
+  if (!gatewayKey || !connectionKey)
+    return { state: "blocked", providerId: null, errorCode: "connector_unavailable" };
+
+  const parameters = whatsappBodyParameters(template, values);
+  try {
+    const response = await fetch("https://connector-gateway.lovable.dev/whatsapp/messages", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${gatewayKey}`,
+        "X-Connection-Api-Key": connectionKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: recipient.slice(1),
+        type: "template",
+        template: {
+          name: template.name,
+          language: { code: template.language },
+          ...(parameters.length ? { components: [{ type: "body", parameters }] } : {}),
+        },
+      }),
+      redirect: "error",
+      signal: AbortSignal.timeout(12000),
+    });
+    const result = await response.json().catch(() => null);
+    const messageId = result?.messages?.[0]?.id;
+    if (response.ok && typeof messageId === "string" && /^wamid\.[\w.+=/-]{4,490}$/.test(messageId))
+      return { state: "accepted", providerId: messageId, errorCode: null };
+    if (response.status >= 400 && response.status < 500)
+      return {
+        state: "rejected",
+        providerId: null,
+        errorCode: Number.isInteger(result?.error?.code) ? String(result.error.code) : null,
+      };
+  } catch {
+    // A timed-out send may have reached Meta. Keep it unconfirmed.
+  }
+  return { state: "unconfirmed", providerId: null, errorCode: null };
+}
+
 export async function dispatchWhatsAppTemplate(id: string, token: string) {
   const claim = await deliveryRpc<Job>("command_claim_whatsapp_template_job", {
     _id: id,
@@ -56,50 +104,14 @@ export async function dispatchWhatsAppTemplate(id: string, token: string) {
   try {
     const template = await approvedWhatsAppTemplate(job.name, job.language);
     if (template.category === job.category && templateBody(template, job.parameters) === job.body) {
-      const gatewayKey = process.env["LOVABLE_API_KEY"];
-      const connectionKey = process.env["WHATSAPP_API_KEY"];
-      errorCode = "connector_unavailable";
-      if (gatewayKey && connectionKey) {
-        state = "unconfirmed";
-        errorCode = null;
-        const parameters = whatsappBodyParameters(template, job.parameters);
-        const response = await fetch("https://connector-gateway.lovable.dev/whatsapp/messages", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${gatewayKey}`,
-            "X-Connection-Api-Key": connectionKey,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            messaging_product: "whatsapp",
-            to: job.recipient.slice(1),
-            type: "template",
-            template: {
-              name: job.name,
-              language: { code: job.language },
-              ...(parameters.length ? { components: [{ type: "body", parameters }] } : {}),
-            },
-          }),
-          redirect: "error",
-          signal: AbortSignal.timeout(12000),
-        });
-        const result = await response.json().catch(() => null);
-        const messageId = result?.messages?.[0]?.id;
-        if (
-          response.ok &&
-          typeof messageId === "string" &&
-          /^wamid\.[\w.+=/-]{4,490}$/.test(messageId)
-        ) {
-          state = "accepted";
-          providerId = messageId;
-        } else if (response.status >= 400 && response.status < 500) {
-          state = "rejected";
-          if (Number.isInteger(result?.error?.code)) errorCode = String(result.error.code);
-        }
-      }
+      ({ state, providerId, errorCode } = await sendApprovedWhatsAppTemplate(
+        job.recipient,
+        template,
+        job.parameters,
+      ));
     }
   } catch {
-    // If the send timed out, the provider may still have received the request. Keep its state unconfirmed.
+    // Validation and catalogue failures leave the job blocked.
   }
   const result = await deliveryRpc("command_finish_whatsapp_template_job", {
     _id: id,
