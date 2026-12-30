@@ -36,16 +36,18 @@ async function sendWhatsAppAcknowledgement(job: Acknowledgement): Promise<Delive
   const values: Record<string, string> = {};
   let previous = 0;
   for (const match of body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)) {
+    const key = match[1];
+    if (!key) continue;
     const prefix = body.slice(previous, match.index).trimEnd();
     previous = match.index + match[0].length;
     if (/\b(?:hi|hello|dear)[:,\s]*$/i.test(prefix)) {
-      values[match[1]] = recipientName(job);
+      values[key] = recipientName(job);
     } else if (
       /\b(?:reference|enquiry id|inquiry id|ref)(?:\s+(?:is|number|no\.?))*[:#\s]*$/i.test(prefix)
     ) {
-      values[match[1]] = job.reference;
+      values[key] = job.reference;
     } else if (/\b(?:regarding|about|for|service)[:\s]*$/i.test(prefix)) {
-      values[match[1]] = serviceName(job);
+      values[key] = serviceName(job);
     }
   }
   if (template.variables.some((key) => !values[key]))
