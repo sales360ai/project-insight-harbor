@@ -19,7 +19,7 @@ import {
   eligibility,
   personalize,
 } from "@/lib/engagement-model";
-import { checkCommunication, requestEngagementApproval } from "@/lib/engagement.functions";
+import { checkCommunication, requestEngagementApproval, processKnowledgeSource } from "@/lib/engagement.functions";
 import { detailsOf, text } from "@/lib/sales-model";
 import type { CommandRecord } from "@/lib/command-model";
 import { toast } from "sonner";
@@ -422,10 +422,13 @@ export function KnowledgeFlow({
   onRequest: () => void;
 }) {
   const ai = useEngagementAi(test);
+  const processSource = useServerFn(processKnowledgeSource);
+  const [processed, setProcessed] = useState<CommandRecord | null>(null);
+  const [extracting, setExtracting] = useState(false);
   const [step, setStep] = useState(0);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
-  const d = detailsOf(record);
+  const d = detailsOf(processed ?? record);
   const sources = records.filter(
     (r) =>
       r.module === "knowledge" &&
@@ -457,18 +460,25 @@ export function KnowledgeFlow({
               {text(d["processing_status"], "Awaiting processing connection")}
             </span>
             <p className="my-5 whitespace-pre-wrap text-sm">
-              {text(d["extracted_content"] ?? d["content"], "No extracted content available.")}
+              {text(d["extracted_content"] || d["content"], "No extracted content available.")}
             </p>
             <Button
               size="sm"
               variant="outline"
-              onClick={() =>
-                toast.info(
-                  "Document, image, audio and video processing is not connected. Enter reviewed text manually.",
-                )
-              }
+              disabled={test || extracting || !["Submitted", "Draft"].includes(record.status)}
+              onClick={async () => {
+                setExtracting(true);
+                try {
+                  setProcessed(await processSource({data: {id: record.id}}));
+                  toast.success("Source extracted and ready for review.");
+                } catch (cause) {
+                  toast.error(cause instanceof Error ? cause.message : "Extraction failed.");
+                } finally {
+                  setExtracting(false);
+                }
+              }}
             >
-              Process source
+              {extracting ? "Extracting source…" : "Process source"}
             </Button>
           </>
         )}

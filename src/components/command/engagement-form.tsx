@@ -15,7 +15,7 @@ import {
   knowledgeTargets,
   type EngagementModule,
 } from "@/lib/engagement-model";
-import { saveEngagement, attachKnowledgeFile } from "@/lib/engagement.functions";
+import { saveEngagement, attachKnowledgeFile, processKnowledgeSource } from "@/lib/engagement.functions";
 import { getAssignableStaff } from "@/lib/sales.functions";
 import { detailsOf } from "@/lib/sales-model";
 import { moduleNames, type CommandRecord } from "@/lib/command-model";
@@ -79,6 +79,7 @@ export function EngagementForm({
   const [busy, setBusy] = useState(false);
   const save = useServerFn(saveEngagement);
   const attach = useServerFn(attachKnowledgeFile);
+  const processSource = useServerFn(processKnowledgeSource);
   const cache = useQueryClient();
   const { data: staff = [] } = useQuery({
     queryKey: ["assignable-staff"],
@@ -103,7 +104,7 @@ export function EngagementForm({
     }
     setBusy(true);
     try {
-      const result = await save({
+      let result = await save({
         data: {
           ...(savedId ? { id: savedId } : {}),
           module: seed.module,
@@ -130,6 +131,13 @@ export function EngagementForm({
             name: file.name,
           },
         });
+      }
+      if (knowledge && !customer && d["private_customer_data"] !== true && (sourceLink || file) && ["Submitted", "Draft"].includes(result.status)) {
+        try {
+          result = await processSource({data:{id:result.id}});
+        } catch (cause) {
+          toast.error(`Source saved. ${cause instanceof Error ? cause.message : "Extraction failed. Retry from the source record."}`);
+        }
       }
       await cache.invalidateQueries();
       toast.success(
@@ -349,12 +357,11 @@ export function EngagementForm({
               </span>
               <input
                 type="file"
-                accept=".txt,.md,.pdf,.doc,.docx,image/*,audio/*,video/*"
+                accept={sourceType==="Image"?".jpg,.jpeg,.png,.webp":".txt,.md,.pdf,.docx,.csv,.xlsx,.jpg,.jpeg,.png,.webp"}
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
               <p className="mt-2 text-muted-foreground">
-                PDF, Word, images, audio and video await a processing connection; upload does not
-                approve or publish.
+                Automatic extraction supports PDF, Word .docx, TXT, Markdown, CSV, XLSX, JPEG, PNG and WebP up to 5 MB.
               </p>
             </label>
           )}

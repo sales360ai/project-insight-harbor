@@ -98,6 +98,11 @@ export const saveEngagement = createServerFn({ method: "POST" })
         catalogue_price: z.number().finite().nonnegative().optional(),
       }).parse(data.details);
       Object.assign(merged, metadata);
+      const previous = old ? detailsOf(old) : {};
+      if (merged["source"] !== previous["source"] || merged["source_type"] !== previous["source_type"]) {
+        merged["extracted_content"] = "";
+        merged["processing_status"] = "Ready to extract";
+      }
       if (metadata.source_type === "Website" || metadata.source_type === "Landing page") {
         const source = String(merged["source"] ?? "").trim();
         if (!z.string().url().safeParse(source).success || !/^https?:\/\//i.test(source))
@@ -439,10 +444,48 @@ export const attachKnowledgeFile = createServerFn({ method: "POST" })
             storage_path: data.path,
             file_type: data.mime,
             file_name: data.name,
+            extracted_content: "",
+            processing_status: "Ready to extract",
           }),
         ) as NonNullable<Json>,
       })
       .eq("id", r.data.id);
     if (updated.error) throw new Error(updated.error.message);
     return { ok: true };
+  });
+
+export const processKnowledgeSource = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({id: z.string().uuid()}))
+  .handler(async ({context: {supabase}, data}) => {
+    const {data: allowed} = await supabase.rpc("command_can", {_module: "knowledge", _action: "edit"});
+    if (!allowed) throw new Error("You do not have permission to process this source.");
+    const {data: record, error} = await supabase.from("command_records").select("*")
+      .eq("id", data.id).eq("module", "knowledge").eq("is_demo", false).maybeSingle();
+    if (error || !record) throw new Error("Knowledge source is unavailable.");
+    if (!["Submitted", "Draft"].includes(record.status))
+      throw new Error("Only submitted or draft sources can be processed.");
+    const d = detailsOf(record);
+    if (d["private_customer_data"] === true || record.customer_key)
+      throw new Error("External extraction is unavailable for customer-linked or private sources.");
+    const key = process.env["OPENAI_API_KEY"];
+    if (!key) throw new Error("Knowledge extraction requires the server’s OpenAI connection.");
+    const {extractKnowledge} = await import("./knowledge-extraction.server");
+    let extracted: string;
+    if (d["source_type"] === "Website" || d["source_type"] === "Landing page") {
+      extracted = await extractKnowledge({url: String(d["source"] ?? "")}, key);
+    } else {
+      const path = d["storage_path"];
+      const name = d["file_name"];
+      if (typeof path !== "string" || typeof name !== "string" || path.split("/")[1] !== record.id)
+        throw new Error("Attach a source file before processing.");
+      const {data: file, error: downloadError} = await supabase.storage.from("command-knowledge").download(path);
+      if (downloadError || !file) throw new Error("The original source file could not be opened.");
+      extracted = await extractKnowledge({file, name}, key);
+    }
+    const {data: updated, error: updateError} = await supabase.from("command_records").update({
+      details: {...d, extracted_content: extracted, processing_status: "Extracted · ready for review"} as Json,
+    }).eq("id", record.id).eq("updated_at", record.updated_at).select("*").maybeSingle();
+    if (updateError || !updated) throw new Error("The source changed while processing. Reopen it and retry.");
+    return updated;
   });
