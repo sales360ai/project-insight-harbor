@@ -484,7 +484,7 @@ export const processKnowledgeSource = createServerFn({ method: "POST" })
       extracted = await extractKnowledge({file, name}, key);
     }
     const {data: updated, error: updateError} = await supabase.from("command_records").update({
-      details: {...d, extracted_content: extracted, processing_status: "Extracted · ready for review"} as Json,
+      details: {...d, extracted_content: extracted, processing_status: "Extracted · ready for review"} as NonNullable<Json>,
     }).eq("id", record.id).eq("updated_at", record.updated_at).select("*").maybeSingle();
     if (updateError || !updated) throw new Error("The source changed while processing. Reopen it and retry.");
     return updated;
