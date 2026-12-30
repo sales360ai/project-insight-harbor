@@ -42,7 +42,7 @@ type Job = {
 };
 
 export async function dispatchMeeraWhatsAppFollowup(id: string, token: string) {
-  const claim = await deliveryRpc<{ recipient: string; reference: string }>(
+  const claim = await deliveryRpc<{ recipient: string; topic: string | null }>(
     "command_claim_meera_whatsapp_followup",
     { _id: id, _token: token },
   );
@@ -51,9 +51,20 @@ export async function dispatchMeeraWhatsAppFollowup(id: string, token: string) {
 
   const gatewayKey = process.env["LOVABLE_API_KEY"];
   const connectionKey = process.env["WHATSAPP_API_KEY"];
+  const body =
+    claim.data.topic === "retail_automation"
+      ? [
+          "Hi, thanks for speaking with Meera from Sales360. Here’s the retail automation overview you asked for.",
+          "• Product questions: answer common questions about products on WhatsApp and route more complex questions to your team.",
+          "• Checkout recovery: remind shoppers who leave items at checkout, where your store integration and messaging permissions support it.",
+          "• Order updates: send updates when an order is confirmed, shipped or delivered.",
+          "• Repeat purchases: send relevant reorder reminders to customers who have opted in.",
+          "Which part would you like to automate first?",
+        ].join("\n\n")
+      : null;
   let state = "blocked";
   let providerId: string | null = null;
-  if (gatewayKey && connectionKey) {
+  if (gatewayKey && connectionKey && body) {
     state = "unconfirmed";
     try {
       const response = await fetch("https://connector-gateway.lovable.dev/whatsapp/messages", {
@@ -67,9 +78,7 @@ export async function dispatchMeeraWhatsAppFollowup(id: string, token: string) {
           messaging_product: "whatsapp",
           to: claim.data.recipient.slice(1),
           type: "text",
-          text: {
-            body: `Thanks for speaking with Meera from Sales360. Here’s the WhatsApp follow-up you requested for enquiry ${claim.data.reference}. Reply here with any questions or if you’d like to arrange the next step.`,
-          },
+          text: { body },
         }),
         redirect: "error",
         signal: AbortSignal.timeout(12000),
