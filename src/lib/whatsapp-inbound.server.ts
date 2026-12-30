@@ -269,7 +269,13 @@ export async function databaseStore(): Promise<InboundStore> {
         });
         if (error || !data || typeof data !== "object" || !("enquiry_reference" in data) ||
           typeof data.enquiry_reference !== "string" || !("history" in data) || !Array.isArray(data.history)) return null;
-        return data as CustomerTurn;
+        const turn = data as CustomerTurn;
+        try {
+          const {loadAgentKnowledge} = await import("./agent-knowledge.server");
+          return {...turn, knowledge: await loadAgentKnowledge("Riya", message.text)};
+        } catch {
+          return turn;
+        }
       }, async (message) => {
         const { data, error } = await db.rpc("command_whatsapp_inbox_automation_allowed", {
           _message_id: message.message_id, _recipient: message.from,

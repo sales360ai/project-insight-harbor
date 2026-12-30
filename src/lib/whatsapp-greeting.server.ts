@@ -6,7 +6,11 @@ type Claim = (event: InboundEvent) => Promise<boolean>;
 type FindEnquiry = (event: InboundEvent) => Promise<string | null>;
 type HandoffKind = "call_now" | "consultation";
 type QueueHandoff = (event: InboundEvent, kind: HandoffKind, requirement: string) => Promise<boolean>;
-export type CustomerTurn = { enquiry_reference: string; history: Array<{ user?: string; assistant?: string }> };
+export type CustomerTurn = {
+  enquiry_reference: string;
+  history: Array<{ user?: string; assistant?: string }>;
+  knowledge?: Array<{ reference: string; title: string; text: string }>;
+};
 
 // Only an explicit request in the current message can create a staff action.
 export function requestedWhatsAppHandoff(message: string): HandoffKind | null {
@@ -59,7 +63,8 @@ async function riyaGreeting(
     method: "POST",
     headers: { "X-Sales360-Riya-Key": key, "Content-Type": "application/json" },
     body: JSON.stringify({ environment: "Test", message_id: event.message_id,
-      conversation_key: conversationKey, enquiry_reference: turn.enquiry_reference, text: event.text, history }),
+      conversation_key: conversationKey, enquiry_reference: turn.enquiry_reference, text: event.text, history,
+      ...(turn.knowledge?.length ? {knowledge_sources: turn.knowledge} : {}) }),
     signal: AbortSignal.timeout(18000),
     redirect: "error",
   });

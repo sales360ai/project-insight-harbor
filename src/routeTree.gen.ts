@@ -24,6 +24,7 @@ import { Route as ApiPublicStaffCallbackDecisionRouteImport } from './routes/api
 import { Route as ApiPublicStaffVoiceRouteImport } from './routes/api/public/staff-voice'
 import { Route as ModulesReportsDictionaryRouteImport } from './routes/modules/reports_.dictionary'
 import { Route as ApiPublicElevenlabsStaffCallRouteImport } from './routes/api/public/elevenlabs/staff-call'
+import { Route as ApiPublicAgentKnowledgeRouteImport } from './routes/api/public/agent-knowledge'
 import { Route as ApiPublicWhatsappDispatchRouteImport } from './routes/api/public/whatsapp/dispatch'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 
@@ -104,6 +105,12 @@ const ApiPublicElevenlabsStaffCallRoute =
     path: '/api/public/elevenlabs/staff-call',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicAgentKnowledgeRoute =
+  ApiPublicAgentKnowledgeRouteImport.update({
+    id: '/api/public/agent-knowledge',
+    path: '/api/public/agent-knowledge',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWhatsappDispatchRoute =
   ApiPublicWhatsappDispatchRouteImport.update({
     id: '/api/public/whatsapp/dispatch',
@@ -132,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/api/public/staff-voice': typeof ApiPublicStaffVoiceRoute
   '/modules/reports/dictionary': typeof ModulesReportsDictionaryRoute
   '/api/public/elevenlabs/staff-call': typeof ApiPublicElevenlabsStaffCallRoute
+  '/api/public/agent-knowledge': typeof ApiPublicAgentKnowledgeRoute
   '/api/public/whatsapp/dispatch': typeof ApiPublicWhatsappDispatchRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
@@ -150,6 +158,7 @@ export interface FileRoutesByTo {
   '/api/public/staff-voice': typeof ApiPublicStaffVoiceRoute
   '/modules/reports/dictionary': typeof ModulesReportsDictionaryRoute
   '/api/public/elevenlabs/staff-call': typeof ApiPublicElevenlabsStaffCallRoute
+  '/api/public/agent-knowledge': typeof ApiPublicAgentKnowledgeRoute
   '/api/public/whatsapp/dispatch': typeof ApiPublicWhatsappDispatchRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
@@ -170,6 +179,7 @@ export interface FileRoutesById {
   '/api/public/staff-voice': typeof ApiPublicStaffVoiceRoute
   '/modules/reports_/dictionary': typeof ModulesReportsDictionaryRoute
   '/api/public/elevenlabs/staff-call': typeof ApiPublicElevenlabsStaffCallRoute
+  '/api/public/agent-knowledge': typeof ApiPublicAgentKnowledgeRoute
   '/api/public/whatsapp/dispatch': typeof ApiPublicWhatsappDispatchRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
@@ -190,6 +200,7 @@ export interface FileRouteTypes {
     | '/api/public/staff-voice'
     | '/modules/reports/dictionary'
     | '/api/public/elevenlabs/staff-call'
+    | '/api/public/agent-knowledge'
     | '/api/public/whatsapp/dispatch'
     | '/api/public/whatsapp/webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/api/public/staff-voice'
     | '/modules/reports/dictionary'
     | '/api/public/elevenlabs/staff-call'
+    | '/api/public/agent-knowledge'
     | '/api/public/whatsapp/dispatch'
     | '/api/public/whatsapp/webhook'
   id:
@@ -227,6 +239,7 @@ export interface FileRouteTypes {
     | '/api/public/staff-voice'
     | '/modules/reports_/dictionary'
     | '/api/public/elevenlabs/staff-call'
+    | '/api/public/agent-knowledge'
     | '/api/public/whatsapp/dispatch'
     | '/api/public/whatsapp/webhook'
   fileRoutesById: FileRoutesById
@@ -245,6 +258,7 @@ export interface RootRouteChildren {
   ApiPublicStaffVoiceRoute: typeof ApiPublicStaffVoiceRoute
   ModulesReportsDictionaryRoute: typeof ModulesReportsDictionaryRoute
   ApiPublicElevenlabsStaffCallRoute: typeof ApiPublicElevenlabsStaffCallRoute
+  ApiPublicAgentKnowledgeRoute: typeof ApiPublicAgentKnowledgeRoute
   ApiPublicWhatsappDispatchRoute: typeof ApiPublicWhatsappDispatchRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
 }
@@ -356,6 +370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicElevenlabsStaffCallRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/agent-knowledge': {
+      id: '/api/public/agent-knowledge'
+      path: '/api/public/agent-knowledge'
+      fullPath: '/api/public/agent-knowledge'
+      preLoaderRoute: typeof ApiPublicAgentKnowledgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/whatsapp/dispatch': {
       id: '/api/public/whatsapp/dispatch'
       path: '/api/public/whatsapp/dispatch'
@@ -400,6 +421,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicStaffVoiceRoute: ApiPublicStaffVoiceRoute,
   ModulesReportsDictionaryRoute: ModulesReportsDictionaryRoute,
   ApiPublicElevenlabsStaffCallRoute: ApiPublicElevenlabsStaffCallRoute,
+  ApiPublicAgentKnowledgeRoute: ApiPublicAgentKnowledgeRoute,
   ApiPublicWhatsappDispatchRoute: ApiPublicWhatsappDispatchRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
 }
