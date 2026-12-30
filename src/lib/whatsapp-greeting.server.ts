@@ -17,7 +17,7 @@ export function requestedWhatsAppHandoff(message: string): HandoffKind | null {
     return "call_now";
   const booking = /\b(?:please (?:book|schedule|arrange)|(?:can|could|would) (?:you|we|i) (?:book|schedule|arrange)|(?:want|need|would like|i'd like|we'd like) to (?:book|schedule|arrange))\s+(?:(?:a|an|the)\s+)?(?:consultation|appointment|meeting|call)\b/i.exec(input);
   if (!booking) return null;
-  const timing = input.slice(booking.index + booking[0].length).split(/[.!?\n]/, 1)[0];
+  const timing = input.slice(booking.index + booking[0].length).split(/[.!?\n]/, 1)[0] ?? "";
   const futureSlot = /\b(?:tomorrow|later|next\s+\w+|(?:on|for) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:at|on|for)\s+\d+)\b/i;
   if (!futureSlot.test(timing) && /\b(?:right now|now|right away|immediately|asap)\b/i.test(timing))
     return "call_now";
