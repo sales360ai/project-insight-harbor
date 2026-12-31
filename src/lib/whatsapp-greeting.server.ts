@@ -19,7 +19,7 @@ export function requestedWhatsAppHandoff(message: string): HandoffKind | null {
   if (/\b(?:don'?t|do not|not now|no need|cancel)\b/i.test(input)) return null;
   if (/\b(?:call me|(?:can|could) (?:i|we) (?:talk|speak)|(?:want|need|would like|i'd like|we'd like) to (?:talk|speak|discuss (?:this|it)))\b[^.!?\n]{0,60}\b(?:now|right away|immediately|asap)\b/i.test(input))
     return "call_now";
-  const booking = /\b(?:please (?:book|schedule|arrange)|(?:can|could|would) (?:you|we|i) (?:book|schedule|arrange)|(?:want|need|would like|i'd like|we'd like) to (?:book|schedule|arrange))\s+(?:(?:a|an|the)\s+)?(?:consultation|appointment|meeting|call)\b/i.exec(input);
+  const booking = /\b(?:please (?:book|schedule|arrange)|(?:can|could|would) (?:you|we|i) (?:book|schedule|arrange)|(?:want|need|would like|i'd like|we'd like) to (?:book|schedule|arrange))\s+(?:(?:a|an|the)\s+)?(?:(?:short|brief|quick|free|initial|introductory)\s+){0,2}(?:consultation|appointment|meeting|call)\b/i.exec(input);
   if (!booking) return null;
   const timing = input.slice(booking.index + booking[0].length).split(/[.!?\n]/, 1)[0] ?? "";
   const futureSlot = /\b(?:tomorrow|later|next\s+\w+|(?:on|for) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:at|on|for)\s+\d+)\b/i;
