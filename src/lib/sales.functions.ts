@@ -38,7 +38,7 @@ export const moveSalesStage = createServerFn({method:'POST'})
  .inputValidator(z.object({id:z.string().uuid(),previous:z.string().max(100),next:z.string().max(100)}))
  .handler(async ({context:{supabase},data})=>{
    const {data:record,error}=await supabase.from('command_records').select('*').eq('id',data.id).maybeSingle();
-   if(error||!record||record.is_demo||!['leads','customers','pipeline'].includes(record.module))
+   if(error||!record||record.is_demo||!['leads','customers','pipeline','tasks'].includes(record.module))
      throw new Error('This record is unavailable.');
    const {data:allowed}=await supabase.rpc('command_can',{_module:record.module,_action:'edit'});
    if(!allowed)throw new Error('You do not have permission to move this record.');

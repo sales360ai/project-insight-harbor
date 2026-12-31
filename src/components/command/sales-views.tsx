@@ -339,11 +339,13 @@ const priorityTone = (p: string) =>
 export function TaskBoard({
   rows,
   canMove,
+  moving = {},
   onOpen,
   onMove,
 }: {
   rows: CommandRecord[];
   canMove: boolean;
+  moving?: Record<string, string>;
   onOpen: (r: CommandRecord) => void;
   onMove: (r: CommandRecord, status: string) => void;
 }) {
@@ -357,7 +359,7 @@ export function TaskBoard({
     <div className="overflow-x-auto pb-4">
       <div className="task-track">
         {cols.map((status) => {
-          const cards = rows.filter((r) => r.status === status);
+          const cards = rows.filter((r) => (moving[r.id] ?? r.status) === status);
           const droppable = canMove && (statuses["tasks"] ?? []).includes(status);
           return (
             <section
@@ -374,7 +376,7 @@ export function TaskBoard({
               onDrop={(e) => {
                 setOver("");
                 const r = rows.find((x) => x.id === e.dataTransfer.getData("text/plain"));
-                if (r && droppable && r.status !== status) onMove(r, status);
+                if (r && droppable && !moving[r.id] && r.status !== status) onMove(r, status);
               }}
             >
               <header className="mb-3 flex items-center gap-2 px-1">
@@ -395,7 +397,7 @@ export function TaskBoard({
                   return (
                     <article
                       key={r.id}
-                      draggable={canMove}
+                      draggable={canMove && !moving[r.id]}
                       onDragStart={(e) => e.dataTransfer.setData("text/plain", r.id)}
                       className={`panel p-3.5 ${canMove ? "cursor-grab" : ""}`}
                     >

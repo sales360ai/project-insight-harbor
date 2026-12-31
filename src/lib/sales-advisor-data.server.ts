@@ -6,6 +6,7 @@ import { isProviderPaid } from "./admin-model";
 import { moduleNames, type CommandRecord } from "./command-model";
 import { viewerRangeSchema, viewerReportSchema } from "./reporting-viewer-model";
 import { detailsOf } from "./sales-model";
+import { isLiveWhatsApp } from "./whatsapp-inbox-model";
 import {
   advisorModules,
   advisorSearchText,
@@ -47,7 +48,7 @@ const detailFields: Record<string, string[]> = {
   quotations: ["document_type", "currency", "valid_until", "terms", "scope", "version"],
   orders: ["currency", "verified_payment_status", "provider_confirmed", "fulfilment_status"],
   products: ["description", "sku", "currency", "category", "availability"],
-  inbox: ["channel", "latest_message"],
+  inbox: ["channel", "last_activity"],
   calls: ["direction", "summary", "duration", "provider_status", "recording_available"],
   campaigns: ["channel", "objective", "segment"],
   support: ["issue", "priority", "summary"],
@@ -274,6 +275,72 @@ export function advisorData({ db, userId, admin, aggregateOnly, signal }: Option
           contact:
             contact && permitted?.data ? pick(permitted.data.details, ["phone", "email"]) : null,
         };
+      },
+    }),
+    recent_whatsapp_conversation: tool({
+      description:
+        "Read the latest actual inbound and outbound WhatsApp messages for one customer. Use this when asked for a latest conversation, what was discussed, or a WhatsApp recap. First resolve the customer or enquiry reference through find_records. The returned messages are ordered oldest to newest.",
+      inputSchema: z.object({ reference: z.string().regex(/^[\w-]{2,100}$/) }).strict(),
+      execute: async ({ reference }) => {
+        if (aggregateOnly || !(await canRead("inbox"))) return { state: "access_required" };
+        const base = await db
+          .from("command_records")
+          .select("module,customer_key")
+          .eq("reference", reference)
+          .eq("is_demo", false)
+          .in("module", ["customers", "leads"])
+          .abortSignal(signal)
+          .maybeSingle();
+        if (base.error) return { state: "unavailable" };
+        if (!base.data?.customer_key || !(await canRead(base.data.module)))
+          return { state: "not_found" };
+        // The service-only inbox lookup receives exclusively inbox IDs visible to the caller.
+        const inbox = await db
+          .from("command_records")
+          .select("*")
+          .eq("module", "inbox")
+          .eq("customer_key", base.data.customer_key)
+          .eq("is_demo", false)
+          .eq("details->>channel", "WhatsApp")
+          .eq("details->>whatsapp_provider_state", "Live")
+          .order("details->>last_activity", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false })
+          .limit(40)
+          .abortSignal(signal);
+        if (inbox.error) return { state: "unavailable" };
+        const rows = inbox.data.filter(isLiveWhatsApp);
+        const head = rows[0];
+        if (!head) return { state: "no_visible_whatsapp_messages" };
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const thread = await supabaseAdmin.rpc("command_whatsapp_inbox_info", {
+          _ids: rows.filter((row) => row.environment === head.environment).map((row) => row.id),
+        }).abortSignal(signal);
+        if (thread.error) return { state: "unavailable" };
+        const messages = asObject(thread.data)["messages"];
+        if (!Array.isArray(messages) || !messages.length)
+          return { state: "no_visible_whatsapp_messages" };
+        const recent = messages.flatMap((value) => {
+          const message = asObject(value);
+          const body = message["text"];
+          const timestamp = message["timestamp"];
+          const direction = message["direction"];
+          const delivery = message["delivery"];
+          if (
+            typeof body !== "string" || !body.trim() ||
+            typeof timestamp !== "string" ||
+            (direction !== "Inbound" && direction !== "Outbound") ||
+            /rejected|failed|unconfirmed|pending|synthetic/i.test(String(delivery ?? ""))
+          ) return [];
+          return [{
+            timestamp,
+            speaker: direction === "Inbound" ? "Customer" : message["author"] === "Riya" ? "Riya" : "Sales360",
+            text: safeText(body, 1000),
+            ...(typeof delivery === "string" ? { delivery: safeText(delivery, 80) } : {}),
+          }];
+        }).slice(-16);
+        if (!recent.length) return { state: "no_visible_whatsapp_messages" };
+        addSource("inbox", head.reference);
+        return { channel: "WhatsApp", messages: recent };
       },
     }),
     sales_report: tool({

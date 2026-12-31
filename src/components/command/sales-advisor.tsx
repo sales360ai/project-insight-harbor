@@ -28,7 +28,7 @@ type Turn = { id: string; question: string; result?: AdvisorAnswer; starred: boo
 type View = "home" | "chat" | "voice";
 
 function SourceLink({ source, onFollow }: { source: AdvisorSource; onFollow: () => void }) {
-  const label = source.reference ?? source.label;
+  const label = source.label === "Unified Inbox" && source.reference ? "Open conversation" : source.label;
   if (source.module === "social-media")
     return (
       <Link to="/social-media" onClick={onFollow} className="advisor-source">
