@@ -959,12 +959,32 @@ export type Database = {
         Args: { _role: Database["public"]["Enums"]["command_role"] }
         Returns: boolean
       }
+      command_capture_scoped_razorpay_receipt: {
+        Args: { _order: string; _payment: string }
+        Returns: boolean
+      }
       command_claim_brevo_internal:
         | { Args: Record<PropertyKey, never>; Returns: Json }
         | { Args: { _tracked: boolean }; Returns: Json }
       command_claim_enquiry_analysis: {
         Args: { _intake_id: string; _lease_token: string }
         Returns: Json
+      }
+      command_claim_meera_whatsapp_followup: {
+        Args: { _id: string; _token: string }
+        Returns: Json
+      }
+      command_claim_razorpay_test_receipt: {
+        Args: { _id: string; _token: string }
+        Returns: Json
+      }
+      command_claim_website_ack_job: {
+        Args: { _id: string; _token: string }
+        Returns: Json
+      }
+      command_claim_website_email_status: {
+        Args: { _id: string; _token: string }
+        Returns: string
       }
       command_claim_whatsapp_customer_reply: {
         Args: { _message_id: string; _recipient: string }
@@ -1028,6 +1048,22 @@ export type Database = {
         }
         Returns: Json
       }
+      command_finish_meera_whatsapp_followup: {
+        Args: { _id: string; _provider: string; _state: string }
+        Returns: undefined
+      }
+      command_finish_razorpay_test_receipt: {
+        Args: { _error: string; _id: string; _provider: string; _state: string }
+        Returns: undefined
+      }
+      command_finish_website_ack_job: {
+        Args: { _error: string; _id: string; _provider: string; _state: string }
+        Returns: undefined
+      }
+      command_finish_website_email_status: {
+        Args: { _id: string; _provider: string; _status: string }
+        Returns: undefined
+      }
       command_finish_whatsapp_staff_message: {
         Args: { _provider: string; _request: string; _state: string }
         Returns: boolean
@@ -1073,6 +1109,10 @@ export type Database = {
       command_match_outreach_upload_test: {
         Args: { _channel: string; _destinations: string[] }
         Returns: Json
+      }
+      command_meera_followup_mode: {
+        Args: { _automatic?: boolean }
+        Returns: boolean
       }
       command_outreach_audience_test: {
         Args: { _channel: string; _customer_ids?: string[]; _demo?: boolean }
