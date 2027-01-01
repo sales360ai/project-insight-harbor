@@ -4,7 +4,7 @@ import { z } from "zod";
 const job = z.object({
   id: z.string().uuid(),
   token: z.string().uuid(),
-  kind: z.enum(["website-ack", "website-ack-status", "meera-followup"]).optional(),
+  kind: z.enum(["website-ack", "website-ack-status", "meera-followup", "razorpay-test-receipt"]).optional(),
 });
 
 export const Route = createFileRoute("/api/public/whatsapp/dispatch")({
@@ -18,6 +18,10 @@ export const Route = createFileRoute("/api/public/whatsapp/dispatch")({
         try {
           const parsed = job.safeParse(JSON.parse(raw));
           if (!parsed.success) return new Response(null, { status: 400 });
+          if (parsed.data.kind === "razorpay-test-receipt") {
+            const { dispatchRazorpayTestReceipt } = await import("@/lib/razorpay-test-receipt.server");
+            return await dispatchRazorpayTestReceipt(parsed.data.id, parsed.data.token);
+          }
           if (parsed.data.kind === "meera-followup") {
             const { dispatchMeeraWhatsAppFollowup } =
               await import("@/lib/whatsapp-template-delivery.server");
