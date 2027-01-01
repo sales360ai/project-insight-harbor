@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import advisorOrb from "@/assets/sales-advisor-orb.png.asset.json";
+import advisorRobot from "@/assets/sales-advisor-robot.png.asset.json";
 import { askSalesAdvisor } from "@/lib/sales-advisor.functions";
 import {
   advisorNumber,
@@ -28,7 +29,8 @@ type Turn = { id: string; question: string; result?: AdvisorAnswer; starred: boo
 type View = "home" | "chat" | "voice";
 
 function SourceLink({ source, onFollow }: { source: AdvisorSource; onFollow: () => void }) {
-  const label = source.label === "Unified Inbox" && source.reference ? "Open conversation" : source.label;
+  const label =
+    source.label === "Unified Inbox" && source.reference ? "Open conversation" : source.label;
   if (source.module === "social-media")
     return (
       <Link to="/social-media" onClick={onFollow} className="advisor-source">
@@ -144,9 +146,19 @@ export default function SalesAdvisor({ staffName }: { staffName: string }) {
           type="button"
           className="advisor-launcher"
           aria-label="Open Sales Advisor"
-          title="Sales Advisor"
+          aria-describedby="advisor-launcher-greeting"
         >
-          <AdvisorOrb className="advisor-launcher-orb" />
+          <span id="advisor-launcher-greeting" className="advisor-launcher-greeting">
+            Hi, How can I help?
+          </span>
+          <img
+            className="advisor-launcher-orb"
+            src={advisorRobot.url}
+            alt=""
+            width={512}
+            height={512}
+            aria-hidden="true"
+          />
           <span className="advisor-launcher-status" aria-hidden="true" />
         </button>
       </Dialog.Trigger>

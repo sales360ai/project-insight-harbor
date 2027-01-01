@@ -26,12 +26,12 @@ afterEach(() => {
 });
 
 describe("Sales Advisor presentation", () => {
-  it("uses the uploaded orb and shows the reference-style home actions", async () => {
+  it("uses the uploaded robot and shows the existing home actions", async () => {
     render(<SalesAdvisor staffName="Asha Rao" />);
     const launcher = screen.getByRole("button", { name: "Open Sales Advisor" });
     expect(launcher.querySelector("img")).toHaveAttribute(
       "src",
-      expect.stringContaining("sales-advisor-orb.png"),
+      expect.stringContaining("sales-advisor-robot.png"),
     );
     fireEvent.click(launcher);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
